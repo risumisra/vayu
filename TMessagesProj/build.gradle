@@ -161,6 +161,9 @@ android {
             storePassword localProperties.getProperty("SIGNING_KEY_STORE_PASSWORD")
             keyAlias localProperties.getProperty("SIGNING_KEY_ALIAS")
             keyPassword localProperties.getProperty("SIGNING_KEY_PASSWORD")
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
     }
 
@@ -297,7 +300,8 @@ androidComponents {
 
         variant.outputs.each { output ->
             output.outputFileName.set("VAYU-${appTypeFlavorName}-${buildTypePrefix}${abi}-${formattedDate}.apk")
-            output.versionCode.set(baseVersionCode * (isPmBuild == "true" ? 100 : 10) + abiVersionCode)
+            def resolvedCode = project.hasProperty("APP_VERSION_CODE") ? Integer.parseInt(project.property("APP_VERSION_CODE").toString()) : baseVersionCode
+            output.versionCode.set(resolvedCode * (isPmBuild == "true" ? 100 : 10) + abiVersionCode)
         }
     }
 }
