@@ -43,56 +43,76 @@ jobs:
           echo "APK file: $APK"
           echo "APK bytes: $(stat -c%s "$APK")"
 
-          echo "=== AAPT2 DUMP BADGING ==="
-          "$BT/aapt2" dump badging "$APK" | head -n 80
+          echo "=== AAPT2 DUMP BADGING (FULL) ==="
+          "$BT/aapt2" dump badging "$APK"
 
-          echo "=== APKSIGNER VERIFY ==="
-          "$BT/apksigner" verify --verbose --print-certs "$APK" || true
+          echo "=== UNZIP INTEGRITY TEST ==="
+          unzip -tq "$APK" && echo "ZIP_OK" || echo "ZIP_CORRUPT"
 
-          echo "=== ZIPALIGN 4 ==="
-          "$BT/zipalign" -c -v 4 "$APK" | tail -n 25 || true
+          echo "=== APKSIGNER VERIFY (FULL) ==="
+          "$BT/apksigner" verify --verbose --print-certs --min-sdk-version 24 "$APK" || true
+          "$BT/apksigner" verify --verbose --min-sdk-version 21 "$APK" || true
 
-          echo "=== ZIPALIGN 16K PAGE ==="
-          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 25 || true
-
-          echo "=== LIB ABIs & COMPRESSION ==="
-          python3 - <<'PY'
-          import zipfile, collections, sys
-          apk = sys.argv[1] if len(sys.argv) > 1 else ""
-          PY
+          echo "=== CHECK ELF 16KB LOAD ALIGNMENT ==="
           python3 -c '
-          import glob, zipfile, collections
+          import glob, zipfile, struct
           apk = glob.glob("/tmp/apk/*.apk")[0]
+          bad = []
           with zipfile.ZipFile(apk) as z:
-              abis = collections.Counter()
-              compressed_so = []
-              arsc = None
+              names = [i.filename for i in z.infolist()]
+              dups = len(names) - len(set(names))
+              print("duplicate zip entries:", dups)
+              meta = [n for n in names if n.startswith("META-INF/")]
+              print("META-INF entries:", meta[:30])
+              dexes = [n for n in names if n.endswith(".dex")]
+              print("DEX entries:", dexes)
               for info in z.infolist():
-                  if info.filename == "resources.arsc":
-                      arsc = (info.compress_type, info.file_size, info.compress_size)
-                  if info.filename.startswith("lib/"):
-                      parts = info.filename.split("/")
-                      if len(parts) >= 3:
-                          abis[parts[1]] += 1
-                      if info.compress_type != 0:
-                          compressed_so.append(info.filename)
-              print("resources.arsc (compress_type, size, csize):", arsc)
-              print("lib ABIs:", dict(abis))
-              print("compressed .so count:", len(compressed_so))
-              print("total entries:", len(z.infolist()))
-              print("sample lib entries:", [i.filename for i in z.infolist() if i.filename.startswith("lib/")][:30])
-              print("python/chaquopy libs:", [i.filename for i in z.infolist() if "python" in i.filename.lower() or "chaquopy" in i.filename.lower()][:20])
+                  if info.filename.startswith("lib/") and info.filename.endswith(".so"):
+                      data = z.read(info)
+                      e_phoff = struct.unpack_from("<Q", data, 32)[0]
+                      e_phentsize = struct.unpack_from("<H", data, 54)[0]
+                      e_phnum = struct.unpack_from("<H", data, 56)[0]
+                      aligns = []
+                      for idx in range(e_phnum):
+                          off = e_phoff + idx * e_phentsize
+                          p_type = struct.unpack_from("<I", data, off)[0]
+                          if p_type == 1:
+                              p_align = struct.unpack_from("<Q", data, off + 48)[0]
+                              aligns.append(p_align)
+                      min_align = min(aligns) if aligns else 0
+                      if min_align < 16384:
+                          bad.append((info.filename, min_align))
+              print("Non-16KB aligned .so files:", len(bad), bad)
           '
 
-          echo "=== MERGED MANIFEST AUDIT ==="
+          echo "=== APPLICATION TAG & FULL MANIFEST CHECK ==="
           "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifest.txt
-          echo "--- testOnly / debuggable / extractNativeLibs / sharedUserId / package ---"
-          grep -nE 'package=|android:testOnly|android:debuggable|android:extractNativeLibs|android:sharedUserId|android:versionCode|android:versionName|minSdkVersion|targetSdkVersion|compileSdkVersion' /tmp/manifest.txt | head -n 40 || true
-          echo "--- ALL android:authorities ---"
-          grep -nE 'android:authorities' /tmp/manifest.txt || true
-          echo "--- ALL custom <permission> definitions ---"
-          grep -n -A 4 'E: permission ' /tmp/manifest.txt || true
-          echo "--- ALL activity-alias entries ---"
-          grep -n -A 6 'E: activity-alias ' /tmp/manifest.txt | head -n 120 || true
-          echo "--- Check exported= missing or conflicts ---"
-          grep -nE 'org\.telegram\.messenger|com\.exteragram|com\.radolyn\.ayugram|extera|ayugram' /tmp/manifest.txt | grep -vE 'action|category|meta-data|org\.telegram\.ui\.|org\.telegram\.messenger\.(Gcm|Open|KeepAlive|Bring|Notifications|Notification|Video|Importing|Location|Music|voip|ChatsWidget|ContactsWidget|FilesMigration|car|chromecast|AutoMessage|CopyCode|Sms|Call|AppStart|Referer|Wear|StopLive|Popup|ShareBroadcast|CustomTabs|Shortcut|BackupAgent|ApplicationLoader|ACTION_|CREATE_STICKER)' | head -n 80 || true
+          grep -n -A 30 'E: application ' /tmp/manifest.txt || true
+          echo "=== USES-LIBRARY & USES-FEATURE ==="
+          grep -n -A 3 -E 'E: uses-library |E: uses-feature ' /tmp/manifest.txt || true
+          echo "=== CHECK auth.xml / sync_contacts.xml / contacts.xml ==="
+          python3 -c '
+          import glob, zipfile
+          apk = glob.glob("/tmp/apk/*.apk")[0]
+          with zipfile.ZipFile(apk) as z:
+              for i in z.infolist():
+                  if "sync" in i.filename.lower() or "auth" in i.filename.lower() or "contact" in i.filename.lower():
+                      if i.filename.endswith(".xml"):
+                          print("xml:", i.filename, i.file_size)
+          '
+          echo "=== CHECK ALL DUPLICATE PERMISSIONS / PROVIDERS / ACTIVITIES ==="
+          python3 -c '
+          import re, collections
+          with open("/tmp/manifest.txt", "r", encoding="utf-8", errors="replace") as f:
+              txt = f.read()
+          app = txt[txt.find("E: application "):]
+          auths = re.findall(r"android:authorities\([^)]*\)=\"([^\"]+)\"", app)
+          print("provider authorities:", auths)
+          print("duplicate authorities:", [k for k, v in collections.Counter(auths).items() if v > 1])
+          perms = []
+          for m in re.finditer(r"E: permission [^\n]+\n(?:\s+A: [^\n]+\n)+", txt):
+              nm = re.search(r"android:name\([^)]*\)=\"([^\"]+)\"", m.group(0))
+              if nm: perms.append(nm.group(1))
+          print("custom permissions:", perms)
+          print("duplicate perms:", [k for k, v in collections.Counter(perms).items() if v > 1])
+          '
