@@ -12381,6 +12381,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 Timer.Task t5 = Timer.start(loaderLogger, "loadReplyMessagesForMessages");
                 getMediaDataController().loadReplyMessagesForMessages(objects, dialogId, mode, threadMessageId, () -> {
                     Timer.done(t5);
+                    if (needProcess && mode == 0 && com.barbarik.vayu.config.VayuConfig.isSaveDeletedMessagesEnabled()) {
+                        int vayuStart = max_id > 0 ? Math.max(0, max_id - 200) : 0;
+                        int vayuEnd = max_id > 0 ? max_id : Integer.MAX_VALUE;
+                        com.barbarik.vayu.ayu.AyuHistoryHook.doHook(currentAccount, objects, null, vayuStart, vayuEnd, dialogId, Math.max(50, count), threadMessageId, false);
+                    }
                     if (!needProcess) {
                         getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoadWithoutProcess, classGuid, resCount, isCache, isEnd, last_message_id);
                     } else {
@@ -12388,6 +12393,11 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }, classGuid, loaderLogger);
             } else {
+                if (mode == 0 && com.barbarik.vayu.config.VayuConfig.isSaveDeletedMessagesEnabled()) {
+                    int vayuStart = max_id > 0 ? Math.max(0, max_id - 200) : 0;
+                    int vayuEnd = max_id > 0 ? max_id : Integer.MAX_VALUE;
+                    com.barbarik.vayu.ayu.AyuHistoryHook.doHook(currentAccount, objects, null, vayuStart, vayuEnd, dialogId, Math.max(50, count), threadMessageId, DialogObject.isEncryptedDialog(dialogId));
+                }
                 getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoad, dialogId, count, objects, isCache, first_unread_final, last_message_id, unread_count, last_date, load_type, isEnd, classGuid, loadIndex, max_id, mentionsCount, mode);
             }
 
@@ -19787,6 +19797,15 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
 
                 MessageObject.getDialogId(message);
+                if (com.barbarik.vayu.config.VayuConfig.isSaveEditedMessagesEnabled()) {
+                    try {
+                        TLRPC.Message oldMsg = getMessagesStorage().getMessage(message.dialog_id, message.id);
+                        if (oldMsg != null && !TextUtils.equals(oldMsg.message, message.message)) {
+                            com.barbarik.vayu.ayu.AyuMessageUtils.saveEditedMessage(currentAccount, clientUserId, message.dialog_id, 0L, oldMsg, message);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
 
                 ConcurrentHashMap<Long, Integer> read_max = message.out ? dialogs_read_outbox_max : dialogs_read_inbox_max;
                 Integer value = read_max.get(message.dialog_id);

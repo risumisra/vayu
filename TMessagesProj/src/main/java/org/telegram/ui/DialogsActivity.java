@@ -6977,6 +6977,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         readItem = otherItem.addSubItem(read, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAsRead));
         clearItem = otherItem.addSubItem(clear, R.drawable.msg_clear, LocaleController.getString(R.string.ClearHistory));
         blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));
+        otherItem.addSubItem(9905, R.drawable.msg_secret, "Lock / Unlock Chat");
 
         muteItem.setOnLongClickListener(e -> {
             performSelectedDialogsAction(selectedDialogs, mute, true, true);
@@ -8480,12 +8481,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(mediaActivity);
             } else if (searchString != null) {
                 if (getMessagesController().checkCanOpenChat(args, DialogsActivity.this)) {
-                    getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
-                    presentFragment(highlightFoundQuote(new ChatActivity(args), msg));
+                    com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, dialogId, () -> {
+                        getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
+                        presentFragment(highlightFoundQuote(new ChatActivity(args), msg));
+                    });
                 }
             } else {
                 slowedReloadAfterDialogClick = true;
                 if (getMessagesController().checkCanOpenChat(args, DialogsActivity.this)) {
+                    final Runnable vayuOpenDialog = () -> {
                     final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
                     final TLRPC.Dialog dialog = getMessagesController().getDialog(dialogId);
                     final boolean isChannel = ChatObject.isChannelAndNotMegaGroup(chat);
@@ -8574,6 +8578,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                         presentFragment(highlightFoundQuote(chatActivity, msg));
                     }
+                    };
+                    com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, dialogId, vayuOpenDialog);
                 }
             }
         }
@@ -9286,6 +9292,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 presentFragmentAsPreviewWithMenu(dialogsActivity, previewMenu[0]);
             }
         } else if (getMessagesController().checkCanOpenChat(args, DialogsActivity.this)) {
+            if (com.barbarik.vayu.security.ChatLockManager.isLocked(dialogId)) {
+                return false;
+            }
             if (searchString != null) {
                 getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
             }
@@ -9883,6 +9892,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     pinnedActionCount++;
                     pinDialog(selectedDialog, false, filter, minPinnedNum, count == 1);
                 }
+            } else if (action == 9905) {
+                hideActionMode(false);
+                if (com.barbarik.vayu.security.ChatLockManager.isLocked(selectedDialog)) {
+                    com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, selectedDialog, () -> {
+                        com.barbarik.vayu.security.ChatLockManager.removeLock(selectedDialog);
+                        if (getParentActivity() != null) {
+                            android.widget.Toast.makeText(getParentActivity(), "Chat unlocked", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                } else if (getParentActivity() != null) {
+                    com.barbarik.vayu.ui.VayuChatMenu.showSetLockPinDialog(getParentActivity(), selectedDialog);
+                }
+                return;
             } else if (action == read) {
                 if (canReadCount != 0) {
                     markAsRead(selectedDialog);
@@ -11489,7 +11511,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ArrayList<TLRPC.Dialog> filtered = new ArrayList<>(raw.size());
             for (int i = 0; i < raw.size(); i++) {
                 TLRPC.Dialog d = raw.get(i);
-                if (d == null || !com.barbarik.vayu.snooze.SnoozeManager.isSnoozed(d.id)) {
+                if (d == null || (!com.barbarik.vayu.snooze.SnoozeManager.isSnoozed(d.id) && !com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(d.id))) {
                     filtered.add(d);
                 }
             }

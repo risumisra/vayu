@@ -230,7 +230,7 @@ fun setProxyDisabledOn(condition: ProxyDisableCondition, disable: Boolean) {
     doNotUseProxy = if (disable) doNotUseProxy or condition.flag else doNotUseProxy and condition.flag.inv()
 }
 
-var customSavePath by StringPref("exteraGram")
+var customSavePath by StringPref("Vayu")
 
 var doNotMarkAsNew = ArrayList<String>()
 var newFeaturesShowedAt = HashMap<String, Long>()
@@ -531,6 +531,9 @@ fun loadConfig() {
         migrateTabCounterMode()
         migrateInlineCurrencyRates()
         migrateInlineResults()
+        if (customSavePath.equals("exteraGram", ignoreCase = true)) {
+            customSavePath = "Vayu"
+        }
 
         TranslatorUtils.ensureTargetLanguageCompatibleWithProvider()
 

@@ -25,25 +25,21 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object ApiClient {
 
-    private const val BASE_URL = "https://api.exteragram.app/api/v1/"
+    private const val BASE_URL = "https://vayu.barbarik.dev/api/"
 
     internal val requestsEnabled: Boolean
-        get() = !disableApiRequests
+        get() = false
 
     val apiService: ApiService by lazy {
         val okHttpClient = ExteraHttpClient.client.newBuilder()
             .addInterceptor { chain ->
-                if (requestsEnabled) {
-                    chain.proceed(chain.request())
-                } else {
-                    Response.Builder()
-                        .request(chain.request())
-                        .protocol(Protocol.HTTP_1_1)
-                        .code(503)
-                        .message("extera API requests disabled")
-                        .body(ByteArray(0).toResponseBody())
-                        .build()
-                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(503)
+                    .message("Local-only mode")
+                    .body(ByteArray(0).toResponseBody())
+                    .build()
             }
             .build()
         val gson = GsonBuilder().create()

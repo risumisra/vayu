@@ -8,13 +8,14 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import org.telegram.messenger.ApplicationLoader;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class VayuDatabase extends SQLiteOpenHelper {
 
-    private static final String DB_NAME = "vayu_history.db";
-    private static final int DB_VERSION = 2;
+    public static final String DB_NAME = "vayu_history.db";
+    private static final int DB_VERSION = 3;
     private static volatile VayuDatabase instance;
 
     public static final class SavedMessageRecord {
@@ -61,6 +62,12 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         public boolean isCustom;
         public int count;
         public boolean selfSelected;
+    }
+
+    public static final class SavedDialogRecord {
+        public long dialogId;
+        public String title;
+        public long deletedAt;
     }
 
     public static final class ShadowNoteRecord {
@@ -168,6 +175,10 @@ public final class VayuDatabase extends SQLiteOpenHelper {
                 "title TEXT," +
                 "deleted_at INTEGER NOT NULL)");
 
+        db.execSQL("CREATE TABLE IF NOT EXISTS hidden_locked_chats (" +
+                "dialog_id INTEGER PRIMARY KEY," +
+                "hidden_at INTEGER NOT NULL)");
+
         db.execSQL("CREATE TABLE IF NOT EXISTS chat_locks (" +
                 "dialog_id INTEGER PRIMARY KEY," +
                 "pin_hash TEXT NOT NULL," +
@@ -183,6 +194,11 @@ public final class VayuDatabase extends SQLiteOpenHelper {
                     "title TEXT," +
                     "deleted_at INTEGER NOT NULL)");
         }
+        if (oldVersion < 3) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS hidden_locked_chats (" +
+                    "dialog_id INTEGER PRIMARY KEY," +
+                    "hidden_at INTEGER NOT NULL)");
+        }
     }
 
     public void markDialogPreserved(long dialogId, String title) {
@@ -191,6 +207,10 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         cv.put("title", title == null ? "" : title);
         cv.put("deleted_at", System.currentTimeMillis());
         getWritableDatabase().insertWithOnConflict("deleted_dialogs", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public void removeDialogPreserved(long dialogId) {
+        getWritableDatabase().delete("deleted_dialogs", "dialog_id=?", new String[]{String.valueOf(dialogId)});
     }
 
     public boolean isDialogPreserved(long dialogId) {
@@ -202,6 +222,60 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         } finally {
             c.close();
         }
+    }
+
+    public List<SavedDialogRecord> getDeletedDialogs() {
+        List<SavedDialogRecord> list = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT dialog_id, title, deleted_at FROM deleted_dialogs ORDER BY deleted_at DESC", null);
+        try {
+            while (c.moveToNext()) {
+                SavedDialogRecord r = new SavedDialogRecord();
+                r.dialogId = c.getLong(0);
+                r.title = c.getString(1);
+                r.deletedAt = c.getLong(2);
+                list.add(r);
+            }
+        } finally {
+            c.close();
+        }
+        return list;
+    }
+
+    public void setChatHiddenByDecoy(long dialogId, boolean hidden) {
+        if (hidden) {
+            ContentValues cv = new ContentValues();
+            cv.put("dialog_id", dialogId);
+            cv.put("hidden_at", System.currentTimeMillis());
+            getWritableDatabase().insertWithOnConflict("hidden_locked_chats", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        } else {
+            getWritableDatabase().delete("hidden_locked_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+        }
+    }
+
+    public boolean isChatHiddenByDecoy(long dialogId) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM hidden_locked_chats WHERE dialog_id=? LIMIT 1",
+                new String[]{String.valueOf(dialogId)});
+        try {
+            return c.moveToFirst();
+        } finally {
+            c.close();
+        }
+    }
+
+    public List<Long> getHiddenLockedChatIds() {
+        List<Long> list = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT dialog_id FROM hidden_locked_chats ORDER BY hidden_at DESC", null);
+        try {
+            while (c.moveToNext()) {
+                list.add(c.getLong(0));
+            }
+        } finally {
+            c.close();
+        }
+        return list;
     }
 
     private ContentValues toMessageValues(SavedMessageRecord r) {
@@ -361,6 +435,38 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         return result;
     }
 
+    public List<SavedMessageRecord> getDeletedMessagesForDialog(long userId, long dialogId, int limit) {
+        List<SavedMessageRecord> result = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT * FROM deleted_messages WHERE user_id=? AND dialog_id=? ORDER BY date DESC LIMIT ?",
+                new String[]{String.valueOf(userId), String.valueOf(dialogId), String.valueOf(Math.max(1, limit))});
+        try {
+            while (c.moveToNext()) {
+                SavedMessageRecord rec = readMessageRecord(c);
+                rec.reactions = getReactionsForRow(rec.id);
+                result.add(rec);
+            }
+        } finally {
+            c.close();
+        }
+        return result;
+    }
+
+    public List<SavedMessageRecord> getRecentDeletedMessages(int limit) {
+        List<SavedMessageRecord> result = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT * FROM deleted_messages ORDER BY id DESC LIMIT ?",
+                new String[]{String.valueOf(Math.max(1, limit))});
+        try {
+            while (c.moveToNext()) {
+                result.add(readMessageRecord(c));
+            }
+        } finally {
+            c.close();
+        }
+        return result;
+    }
+
     public List<SavedMessageRecord> getDeletedMessagesGrouped(long userId, long dialogId, long groupedId) {
         List<SavedMessageRecord> result = new ArrayList<>();
         Cursor c = getReadableDatabase().rawQuery(
@@ -376,6 +482,24 @@ public final class VayuDatabase extends SQLiteOpenHelper {
             c.close();
         }
         return result;
+    }
+
+    public int getDeletedMessageCount() {
+        Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM deleted_messages", null);
+        try {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        } finally {
+            c.close();
+        }
+    }
+
+    public int getEditedMessageCount() {
+        Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM edited_messages", null);
+        try {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        } finally {
+            c.close();
+        }
     }
 
     public long insertEditedMessage(SavedMessageRecord record) {
@@ -406,6 +530,117 @@ public final class VayuDatabase extends SQLiteOpenHelper {
             c.close();
         }
         return list;
+    }
+
+    public long getTotalDatabaseBytes(Context context) {
+        if (context == null) {
+            return 0L;
+        }
+        long total = 0L;
+        File dbFile = context.getDatabasePath(DB_NAME);
+        if (dbFile != null && dbFile.exists()) {
+            total += dbFile.length();
+        }
+        File walFile = context.getDatabasePath(DB_NAME + "-wal");
+        if (walFile != null && walFile.exists()) {
+            total += walFile.length();
+        }
+        File shmFile = context.getDatabasePath(DB_NAME + "-shm");
+        if (shmFile != null && shmFile.exists()) {
+            total += shmFile.length();
+        }
+        return total;
+    }
+
+    public long getSavedMediaBytes() {
+        long bytes = 0L;
+        File mediaDir = new File(ApplicationLoader.applicationContext.getFilesDir(), "vayu_saved_media");
+        if (mediaDir.exists() && mediaDir.isDirectory()) {
+            bytes += dirSize(mediaDir);
+        }
+        return bytes;
+    }
+
+    private long dirSize(File dir) {
+        long total = 0L;
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return 0L;
+        }
+        for (File f : files) {
+            if (f.isDirectory()) {
+                total += dirSize(f);
+            } else {
+                total += f.length();
+            }
+        }
+        return total;
+    }
+
+    public void pruneSavedHistory(int maxDays, int maxMb) {
+        SQLiteDatabase db = getWritableDatabase();
+        if (maxDays > 0) {
+            long cutoffSec = (System.currentTimeMillis() / 1000L) - ((long) maxDays * 86400L);
+            db.delete("deleted_messages", "date > 0 AND date < ?", new String[]{String.valueOf(cutoffSec)});
+            db.delete("edited_messages", "entity_create_date > 0 AND entity_create_date < ?", new String[]{String.valueOf(cutoffSec)});
+            db.delete("deleted_dialogs", "deleted_at < ?", new String[]{String.valueOf(cutoffSec * 1000L)});
+            db.delete("deleted_reactions", "deleted_message_row_id NOT IN (SELECT id FROM deleted_messages)");
+        }
+        if (maxMb > 0) {
+            long maxBytes = (long) maxMb * 1024L * 1024L;
+            File mediaDir = new File(ApplicationLoader.applicationContext.getFilesDir(), "vayu_saved_media");
+            if (mediaDir.exists() && getSavedMediaBytes() > maxBytes) {
+                File[] files = mediaDir.listFiles();
+                if (files != null) {
+                    java.util.Arrays.sort(files, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+                    long cur = getSavedMediaBytes();
+                    for (File f : files) {
+                        if (cur <= maxBytes) {
+                            break;
+                        }
+                        long len = f.length();
+                        if (f.delete()) {
+                            cur -= len;
+                        }
+                    }
+                }
+            }
+            if (getTotalDatabaseBytes(ApplicationLoader.applicationContext) > maxBytes) {
+                db.execSQL("DELETE FROM deleted_messages WHERE id IN (SELECT id FROM deleted_messages ORDER BY id ASC LIMIT 200)");
+                db.execSQL("DELETE FROM edited_messages WHERE id IN (SELECT id FROM edited_messages ORDER BY id ASC LIMIT 200)");
+                db.execSQL("DELETE FROM deleted_reactions WHERE deleted_message_row_id NOT IN (SELECT id FROM deleted_messages)");
+                db.execSQL("VACUUM");
+            }
+        }
+    }
+
+    public void clearAllSavedHistory() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("deleted_messages", null, null);
+        db.delete("edited_messages", null, null);
+        db.delete("deleted_reactions", null, null);
+        db.delete("deleted_dialogs", null, null);
+        File mediaDir = new File(ApplicationLoader.applicationContext.getFilesDir(), "vayu_saved_media");
+        deleteRecursive(mediaDir);
+        try {
+            db.execSQL("VACUUM");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void deleteRecursive(File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursive(child);
+                }
+            }
+        }
+        file.delete();
     }
 
     public void addRegexFilter(String pattern) {
@@ -596,6 +831,19 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         }
     }
 
+    public List<Long> getGuardedChatIds() {
+        List<Long> list = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT dialog_id FROM guarded_chats ORDER BY dialog_id ASC", null);
+        try {
+            while (c.moveToNext()) {
+                list.add(c.getLong(0));
+            }
+        } finally {
+            c.close();
+        }
+        return list;
+    }
+
     public void setChatLock(long dialogId, String pinHash, String pinSalt, boolean useBiometric) {
         ContentValues cv = new ContentValues();
         cv.put("dialog_id", dialogId);
@@ -606,7 +854,9 @@ public final class VayuDatabase extends SQLiteOpenHelper {
     }
 
     public void removeChatLock(long dialogId) {
-        getWritableDatabase().delete("chat_locks", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("chat_locks", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+        db.delete("hidden_locked_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
     }
 
     public ChatLockRecord getChatLock(long dialogId) {
@@ -626,6 +876,19 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         } finally {
             c.close();
         }
+    }
+
+    public List<Long> getLockedChatIds() {
+        List<Long> list = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT dialog_id FROM chat_locks ORDER BY dialog_id ASC", null);
+        try {
+            while (c.moveToNext()) {
+                list.add(c.getLong(0));
+            }
+        } finally {
+            c.close();
+        }
+        return list;
     }
 
     public int getLockedChatCount() {

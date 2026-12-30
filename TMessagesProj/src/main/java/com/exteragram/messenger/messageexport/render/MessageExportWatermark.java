@@ -18,16 +18,14 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.drawable.Drawable;
-
-import androidx.core.content.ContextCompat;
+import android.text.TextPaint;
 
 import com.exteragram.messenger.ExteraConfig;
 
-import org.telegram.messenger.R;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 
 public final class MessageExportWatermark {
@@ -35,17 +33,26 @@ public final class MessageExportWatermark {
     private static final int TOP_GAP = 8;
     private static final int BOTTOM_GAP = 12;
     private static final int PILL_HEIGHT = 26;
-    private static final int MARK_HEIGHT = 14;
-    private static final int PILL_PADDING = (PILL_HEIGHT - MARK_HEIGHT) / 2;
-    private static final int PILL_PADDING_RIGHT = PILL_PADDING + 2;
+    private static final int MARK_HEIGHT = 12;
+    private static final int MARK_WIDTH = 13;
+    private static final int MARK_TEXT_GAP = 5;
+    private static final int PILL_PADDING_H = 10;
     private static final int CONTENT_PADDING = 8;
+    private static final String WATERMARK_TEXT = "Vayu";
 
-    private final Drawable mark;
     private final RectF pill = new RectF();
+    private final Paint markPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Path markPath = new Path();
     private int lastColor;
 
     public MessageExportWatermark(Context context) {
-        mark = ContextCompat.getDrawable(context, R.drawable.extera_watermark).mutate();
+        markPaint.setStyle(Paint.Style.STROKE);
+        markPaint.setStrokeCap(Paint.Cap.ROUND);
+        markPaint.setStrokeJoin(Paint.Join.ROUND);
+        markPaint.setStrokeWidth(dp(1.75f));
+        textPaint.setTypeface(AndroidUtilities.bold());
+        textPaint.setTextSize(dp(12));
     }
 
     public static boolean isEnabled() {
@@ -79,17 +86,29 @@ public final class MessageExportWatermark {
         int color = Theme.getColor(Theme.key_chat_serviceText, provider);
         if (color != lastColor) {
             lastColor = color;
-            mark.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            markPaint.setColor(color);
+            textPaint.setColor(color);
         }
         int pillHeight = getPillHeight();
         pill.set(left, top, left + getPillWidth(), top + pillHeight);
         canvas.drawRoundRect(pill, pillHeight / 2f, pillHeight / 2f, Theme.getThemePaint(Theme.key_paint_chatActionBackground, provider));
-        int markWidth = getMarkWidth();
-        int markHeight = dp(MARK_HEIGHT);
-        int markLeft = Math.round(pill.left + dp(PILL_PADDING));
-        int markTop = Math.round(pill.centerY() - markHeight / 2f);
-        mark.setBounds(markLeft, markTop, markLeft + markWidth, markTop + markHeight);
-        mark.draw(canvas);
+
+        float markLeft = pill.left + dp(PILL_PADDING_H);
+        float markH = dp(MARK_HEIGHT);
+        float markW = dp(MARK_WIDTH);
+        float markTop = pill.centerY() - markH / 2f;
+
+        markPath.reset();
+        markPath.moveTo(markLeft, markTop + markH * 0.14f);
+        markPath.quadTo(markLeft + markW * 0.30f, markTop + markH * 0.56f, markLeft + markW * 0.50f, markTop + markH * 0.90f);
+        markPath.moveTo(markLeft + markW, markTop + markH * 0.10f);
+        markPath.quadTo(markLeft + markW * 0.68f, markTop + markH * 0.54f, markLeft + markW * 0.50f, markTop + markH * 0.90f);
+        canvas.drawPath(markPath, markPaint);
+
+        float textX = markLeft + markW + dp(MARK_TEXT_GAP);
+        Paint.FontMetrics fm = textPaint.getFontMetrics();
+        float textY = pill.centerY() - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(WATERMARK_TEXT, textX, textY, textPaint);
     }
 
     public RectF getBounds() {
@@ -97,14 +116,10 @@ public final class MessageExportWatermark {
     }
 
     public int getPillWidth() {
-        return getMarkWidth() + dp(PILL_PADDING) + dp(PILL_PADDING_RIGHT);
+        return dp(PILL_PADDING_H) * 2 + dp(MARK_WIDTH) + dp(MARK_TEXT_GAP) + Math.round(textPaint.measureText(WATERMARK_TEXT));
     }
 
     public int getPillHeight() {
         return dp(PILL_HEIGHT);
-    }
-
-    private int getMarkWidth() {
-        return Math.round(dp(MARK_HEIGHT) * mark.getIntrinsicWidth() / (float) mark.getIntrinsicHeight());
     }
 }

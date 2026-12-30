@@ -1380,6 +1380,7 @@ public class ChatActivity extends BaseFragment implements
     private TLRPC.Document preloadedGreetingsSticker;
     private boolean forceHistoryEmpty;
     private boolean invalidateChatListViewTopPadding;
+    private boolean vayuChatUnlocked = false;
     private long activityResumeTime;
 
     private int transitionAnimationIndex;
@@ -32468,6 +32469,29 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (dialog_id != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(dialog_id) && !vayuChatUnlocked && !com.barbarik.vayu.security.ChatLockManager.consumeJustUnlocked(dialog_id)) {
+            if (fragmentView != null) {
+                fragmentView.setVisibility(View.INVISIBLE);
+            }
+            com.barbarik.vayu.security.ChatLockManager.guardOpenChatActivity(getParentActivity(), currentAccount, dialog_id, () -> {
+                vayuChatUnlocked = true;
+                if (fragmentView != null) {
+                    fragmentView.setVisibility(View.VISIBLE);
+                }
+            }, () -> {
+                String t = currentChat != null ? currentChat.title : (currentUser != null ? UserObject.getUserName(currentUser) : "Chat");
+                if (getParentLayout() != null) {
+                    getParentLayout().presentFragment(new com.barbarik.vayu.ui.DecoyChatActivity(dialog_id, t), true);
+                } else {
+                    finishFragment();
+                }
+            }, this::finishFragment);
+            return;
+        }
+        vayuChatUnlocked = true;
+        if (fragmentView != null && fragmentView.getVisibility() != View.VISIBLE) {
+            fragmentView.setVisibility(View.VISIBLE);
+        }
         ChatScreenshotExportBridge.onChatResumed(this);
         if (quickAttachOnResume != null) {
             Runnable action = quickAttachOnResume;

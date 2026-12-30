@@ -154,6 +154,21 @@ jobs:
           echo "$BADGING" | grep -q "name='com.barbarik.vayu'" || { echo "::error::Package name mismatch"; exit 1; }
           echo "$BADGING" | grep -q "native-code:.*'arm64-v8a'" || { echo "::error::Missing arm64-v8a native-code"; exit 1; }
 
+          echo "=== RESOURCE & BRANDING AUDIT ==="
+          if grep -rnE '@exteraPlugins|exteraGram Utilities|based on @exteraGram|@exteraOwner' TMessagesProj/src/main/res/values*/extera.xml TMessagesProj/src/main/java/com/exteragram/messenger/utils/AppUtils.java TMessagesProj/src/main/java/com/barbarik/; then
+            echo "::error::Leftover user-facing exteraGram branding detected"
+            exit 1
+          fi
+          echo "OK: zero leftover user-facing exteraGram/@exteraPlugins strings"
+
+          echo "=== VERIFY VERSION CODE STRICTLY INCREMENTED ==="
+          PREV_CODE="$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
+          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73165 ]; then
+            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73165)"
+            exit 1
+          fi
+          echo "OK: versionCode=$PREV_CODE > 73165"
+
           echo "=== APKSIGNER VERIFY ==="
           SIGN_OUT="$("$BT/apksigner" verify --verbose --print-certs "$APK")"
           echo "$SIGN_OUT"
@@ -268,6 +283,8 @@ jobs:
           (cd release-dist && sha256sum "$APK_NAME" > "${APK_NAME}.sha256" && cat "${APK_NAME}.sha256")
           SHA="$(awk '{print $1}' "release-dist/${APK_NAME}.sha256")"
           SIZE="$(stat -c%s "release-dist/$APK_NAME")"
+          PREV_CODE="$(awk -F= '/^APP_VERSION_CODE=/{print $2}' gradle.properties | tr -d '\r')"
+          PREV_CODE="$(( (PREV_CODE + GITHUB_RUN_NUMBER) * 10 + 5 ))"
           VERSION_NAME="$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2 | tr -d '\r')"
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
@@ -284,8 +301,9 @@ jobs:
           ### VAYU ${TAG} (arm64-v8a)
 
           - **Package ID:** \`com.barbarik.vayu\` (installs side-by-side with official Telegram)
-          - **Base:** Vayu ${VERSION_NAME} (Material 3, 120Hz rendering, full flavor with Python plugins)
-          - **Highlights:** 3-mode Read Receipt Engine, Freeze & Pulse Last Seen, SQLite anti-delete & anti-edit, Chat Lock + optional Decoy PIN, Snooze Chats, Configurable Panic Mode, AI Catch Me Up, Shadow Notes, Nudge Reminders, Wrong-Chat Guard, Offline Chat Analytics, In-App Updater.
+          - **versionCode:** \`${PREV_CODE}\`
+          - **Base:** Vayu ${VERSION_NAME} (Material 3, 120Hz rendering, full flavor with local Python plugins)
+          - **Highlights:** Native Telegram-themed Vayu Preferences, zero exteraGram/external catalog branding, native PasscodeView Single-Chat Lock with Biometrics & 2-mode Decoy PIN, universal Wrong-Chat Guard across send paths, local SQLite anti-delete & anti-edit with Saved History controls, enhanced Freeze Last Seen, Plain Fonts Unicode normalizer, in-app SHA-256 verified updates, and zero AI/cloud API dependencies.
           - **SHA-256:** \`${SHA}\`
           EOF
 

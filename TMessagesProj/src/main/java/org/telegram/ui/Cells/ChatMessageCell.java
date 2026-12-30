@@ -16566,8 +16566,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return LocaleController.formatSmallDateChat(current.realDate) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (current.realDate) * 1000);
         } else if (current.isRepostPreview) {
             return LocaleController.formatSmallDateChat(message.messageOwner.date) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+        } else if (com.barbarik.vayu.ayu.AyuHistoryHook.isMessageDeleted(current.getDialogId(), current.getId())) {
+            return new SpannableStringBuilder(com.barbarik.vayu.config.VayuConfig.getDeletedBadgeLabel())
+                    .append(" ")
+                    .append(LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000));
         } else if (edited) {
             boolean replaceEditedWithIcon = ExteraConfig.getReplaceEditedWithIcon();
+            String editedLabel = com.barbarik.vayu.config.VayuConfig.getEditedBadgeLabel();
             if (AppGlobalConfig.getInstance(current.currentAccount).messagePrimaryEditedDate.get()) {
                 if (editDate == 0 && current.isEditing()) {
                     editDate = ConnectionsManager.getInstance(current.currentAccount).getCurrentTime();
@@ -16578,7 +16583,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                 .append(LocaleController.formatDateAudio(editDate, true)) :
                         LocaleController.formatPmEditedDate(editDate);
             }
-            return new SpannableStringBuilder(replaceEditedWithIcon ? ChatUtils.getEditedIcon() : getString(R.string.EditedMessage))
+            return new SpannableStringBuilder(replaceEditedWithIcon ? ChatUtils.getEditedIcon() : editedLabel)
                     .append(" ")
                     .append(LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000));
         } else if (current.isSaved && current.messageOwner.fwd_from != null && (current.messageOwner.fwd_from.date != 0 || current.messageOwner.fwd_from.saved_date != 0)

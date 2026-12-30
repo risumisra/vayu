@@ -2577,6 +2577,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 channelShouldUseLineWidth = nameStringFinal.length() == TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END).length();
             }
             nameIsEllipsized = Theme.dialogs_namePaint[paintIndex].measureText(nameStringFinal.toString()) > ellipsizeWidth;
+            nameStringFinal = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeName(nameStringFinal);
+            if (currentDialogId != 0 && com.barbarik.vayu.config.VayuConfig.isSaveDeletedMessagesEnabled() && com.barbarik.vayu.data.VayuDatabase.getInstance().isDialogPreserved(currentDialogId)) {
+                nameStringFinal = nameStringFinal + " [" + com.barbarik.vayu.config.VayuConfig.getDeletedBadgeLabel() + "]";
+            }
             if (!twoLinesForName) {
                 nameStringFinal = TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END);
             }
@@ -2976,6 +2980,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 messageStringFinal = builder;
             }
 
+            if (currentDialogId != 0 && com.barbarik.vayu.config.VayuConfig.isMaskLockedChatPreviewsEnabled() && com.barbarik.vayu.security.ChatLockManager.isLocked(currentDialogId)) {
+                messageStringFinal = "Locked chat";
+            } else {
+                messageStringFinal = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeMessage(messageStringFinal);
+            }
             Layout.Alignment align = isForum && LocaleController.isRTL ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
             if ((useForceThreeLines || SharedConfig.useThreeLinesLayout) && !hasTags()) {
                 if (thumbsCount > 0 && messageNameString != null) {

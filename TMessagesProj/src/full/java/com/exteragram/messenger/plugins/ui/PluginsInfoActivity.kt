@@ -308,24 +308,7 @@ class PluginsInfoActivity : BasePreferencesActivity(),
                 .setIcon(R.drawable.menu_intro)
                 .setLinkAlias("pluginsDocumentation", this),
         )
-        items.add(
-            UItem.asButton(
-                PreferenceItem.TRUSTED_PLUGINS.getId(),
-                getString(R.string.PluginsTrusted)
-            )
-                .accent()
-                .setIcon(R.drawable.msg2_policy)
-                .setSearchable(this)
-                .setLinkAlias("trustedPlugins", this),
-        )
-
-        val htmlParsed: Spannable = SpannableString(
-            Html.fromHtml(
-                getString(R.string.PluginsPoweredBy),
-                Html.FROM_HTML_MODE_LEGACY
-            )
-        )
-        items.add(UItem.asShadow(LocaleUtils.formatWithHtmlURLs(htmlParsed)))
+        items.add(UItem.asShadow("Local .plugin files only. No external catalog or telemetry."))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -399,11 +382,8 @@ class PluginsInfoActivity : BasePreferencesActivity(),
 
                 else -> Unit
             }
-        } else if (clickedItem == PreferenceItem.DOCUMENTATION || clickedItem == PreferenceItem.TRUSTED_PLUGINS) {
-            Browser.openUrl(
-                parentActivity,
-                if (clickedItem == PreferenceItem.DOCUMENTATION) "https://plugins.exteragram.app/" else "https://t.me/addlist/${PluginCatalogController.TRUSTED_FOLDER_SLUG}",
-            )
+        } else if (clickedItem == PreferenceItem.DOCUMENTATION) {
+            Browser.openUrl(parentActivity, com.barbarik.vayu.config.VayuConfig.GITHUB_REPO_URL)
         } else if (clickedItem == PreferenceItem.CHECK_SDK_UPDATES) {
             if (AnalyzerUpdater.status != AnalyzerUpdater.Status.CHECKING) {
                 PythonPluginsEngine.Updater.checkUpdates(true, this)

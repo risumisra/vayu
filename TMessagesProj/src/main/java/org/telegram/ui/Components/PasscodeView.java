@@ -1089,6 +1089,39 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         }
     }
 
+    private boolean isVayuChatLock() {
+        return vayuPinChecker != null;
+    }
+
+    private java.util.function.Function<String, Integer> vayuPinChecker;
+    private Runnable vayuOnDecoy;
+    private boolean vayuAllowBiometric;
+    private Runnable vayuOnCancel;
+    private int vayuSavedPasscodeType = -1;
+
+    public void setVayuChatLockCallbacks(java.util.function.Function<String, Integer> checker, Runnable onDecoy, Runnable onCancel, boolean allowBiometric) {
+        this.vayuPinChecker = checker;
+        this.vayuOnDecoy = onDecoy;
+        this.vayuOnCancel = onCancel;
+        this.vayuAllowBiometric = allowBiometric;
+        if (checker != null) {
+            vayuSavedPasscodeType = SharedConfig.passcodeType;
+            SharedConfig.passcodeType = SharedConfig.PASSCODE_TYPE_PIN;
+            if (passwordEditText != null) {
+                passwordEditText.setVisibility(GONE);
+            }
+            if (passwordEditText2 != null) {
+                passwordEditText2.setVisibility(VISIBLE);
+            }
+            if (numbersFrameLayout != null) {
+                numbersFrameLayout.setVisibility(VISIBLE);
+            }
+        } else if (vayuSavedPasscodeType >= 0) {
+            SharedConfig.passcodeType = vayuSavedPasscodeType;
+            vayuSavedPasscodeType = -1;
+        }
+    }
+
     public void setDelegate(PasscodeViewDelegate delegate) {
         this.delegate = delegate;
     }
@@ -1100,17 +1133,43 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
     protected void processDone(boolean fingerprint) {
         if (dismissing || getVisibility() != VISIBLE) return;
         if (!fingerprint) {
-            if (SharedConfig.passcodeRetryInMs > 0) {
+            if (!isVayuChatLock() && SharedConfig.passcodeRetryInMs > 0) {
                 return;
             }
             String password = "";
-            if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN) {
+            if (isVayuChatLock() || SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN) {
                 password = passwordEditText2.getString();
             } else if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
                 password = passwordEditText.getText().toString();
             }
             if (password.length() == 0) {
                 onPasscodeError();
+                return;
+            }
+            if (isVayuChatLock()) {
+                int result = vayuPinChecker.apply(password);
+                if (result == 0) {
+                    passwordEditText.setText("");
+                    passwordEditText2.eraseAllCharacters(true);
+                    onPasscodeError();
+                    if (backgroundDrawable instanceof MotionBackgroundDrawable) {
+                        rotateBackgroundBack((MotionBackgroundDrawable) backgroundDrawable);
+                    }
+                    return;
+                }
+                dismissing = true;
+                onPause();
+                passwordEditText.clearFocus();
+                AndroidUtilities.hideKeyboard(passwordEditText);
+                setOnTouchListener(null);
+                if (result == 2) {
+                    if (vayuOnDecoy != null) {
+                        vayuOnDecoy.run();
+                    }
+                } else if (delegate != null) {
+                    delegate.didAcceptedPassword(this);
+                }
+                hide(true);
                 return;
             }
             if (!SharedConfig.checkPasscode(password)) {
@@ -1126,6 +1185,18 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 }
                 return;
             }
+        }
+        if (isVayuChatLock()) {
+            dismissing = true;
+            onPause();
+            passwordEditText.clearFocus();
+            AndroidUtilities.hideKeyboard(passwordEditText);
+            setOnTouchListener(null);
+            if (delegate != null) {
+                delegate.didAcceptedPassword(this);
+            }
+            hide(true);
+            return;
         }
         dismissing = true;
         onPause();
@@ -1159,6 +1230,11 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         onPause();
         passwordEditText.clearFocus();
         AndroidUtilities.hideKeyboard(passwordEditText);
+        if (vayuOnCancel != null) {
+            Runnable c = vayuOnCancel;
+            vayuOnCancel = null;
+            c.run();
+        }
         hide(false);
     }
 
@@ -1392,7 +1468,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         Activity parentActivity = AndroidUtilities.findActivity(getContext());
         if (parentActivity != null && fingerprintView.getVisibility() == VISIBLE && !ApplicationLoader.mainInterfacePaused && (!(parentActivity instanceof LaunchActivity) || ((LaunchActivity) parentActivity).allowShowFingerprintDialog(this))) {
             try {
-                if (BiometricManager.from(getContext()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS && FingerprintController.isKeyReady() && !FingerprintController.checkDeviceFingerprintsChanged()) {
+                if (isVayuChatLock() ? hasFingerprint() : (BiometricManager.from(getContext()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS && FingerprintController.isKeyReady() && !FingerprintController.checkDeviceFingerprintsChanged())) {
                     final Executor executor = ContextCompat.getMainExecutor(getContext());
                     BiometricPrompt prompt = new BiometricPrompt(LaunchActivity.instance, executor, new BiometricPrompt.AuthenticationCallback() {
                         @Override
@@ -1413,11 +1489,15 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                             showPin(true);
                         }
                     });
-                    final BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                    BiometricPrompt.PromptInfo.Builder promptBuilder = new BiometricPrompt.PromptInfo.Builder()
                             .setTitle(LocaleController.getString(R.string.UnlockToUse))
-                            .setNegativeButtonText(LocaleController.getString(R.string.UsePIN))
-                            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                            .build();
+                            .setNegativeButtonText(LocaleController.getString(R.string.UsePIN));
+                    if (isVayuChatLock()) {
+                        promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK);
+                    } else {
+                        promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+                    }
+                    final BiometricPrompt.PromptInfo promptInfo = promptBuilder.build();
                     prompt.authenticate(promptInfo);
                     showPin(false);
                 }
@@ -1433,6 +1513,17 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     protected boolean hasFingerprint() {
         Activity parentActivity = AndroidUtilities.findActivity(getContext());
+        if (isVayuChatLock()) {
+            if (Build.VERSION.SDK_INT >= 23 && parentActivity != null && vayuAllowBiometric) {
+                try {
+                    return BiometricManager.from(ApplicationLoader.applicationContext).canAuthenticate(
+                            BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS;
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
+            return false;
+        }
         if (Build.VERSION.SDK_INT >= 23 && parentActivity != null && SharedConfig.useFingerprintLock) {
             try {
                 return BiometricManager.from(ApplicationLoader.applicationContext).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS && FingerprintController.isKeyReady() && !FingerprintController.checkDeviceFingerprintsChanged();

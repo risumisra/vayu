@@ -6,7 +6,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
-import com.barbarik.vayu.ai.CatchMeUpSheet;
 import com.barbarik.vayu.analytics.ChatAnalyticsSheet;
 import com.barbarik.vayu.config.VayuConfig;
 import com.barbarik.vayu.ghost.ReadReceiptEngine;
@@ -20,6 +19,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 
 import java.util.ArrayList;
@@ -36,7 +36,7 @@ public final class VayuChatMenu {
         if (headerItem == null) {
             return;
         }
-        headerItem.lazilyAddSubItem(ITEM_VAYU_TOOLS, R.drawable.msg_secret, "VAYU Tools");
+        headerItem.lazilyAddSubItem(ITEM_VAYU_TOOLS, R.drawable.msg_secret, "Vayu Tools");
     }
 
     public static void showToolsDialog(
@@ -62,15 +62,6 @@ public final class VayuChatMenu {
             });
         }
 
-        if (unreadCount > VayuConfig.getAiUnreadThreshold() && loadedMessages != null && !loadedMessages.isEmpty()) {
-            labels.add("Catch Me Up (AI Summary)");
-            actions.add(() -> {
-                int take = Math.min(loadedMessages.size(), Math.min(unreadCount, VayuConfig.getAiUnreadFetchLimit()));
-                List<MessageObject> subset = new ArrayList<>(loadedMessages.subList(0, take));
-                CatchMeUpSheet.show(context, chatTitle, subset);
-            });
-        }
-
         labels.add("Shadow Notes");
         actions.add(() -> ShadowNotesSheet.showDialogNotesList(context, dialogId));
 
@@ -78,14 +69,14 @@ public final class VayuChatMenu {
         actions.add(() -> ChatAnalyticsSheet.show(context, dialogId, chatTitle));
 
         boolean guarded = WrongChatGuardBar.isGuarded(dialogId);
-        labels.add(guarded ? "Disable Wrong-Chat Guard" : "Enable Wrong-Chat Guard");
+        labels.add(guarded ? "Unguard Chat" : "Guard Chat");
         actions.add(() -> {
             WrongChatGuardBar.setGuarded(dialogId, !guarded);
-            Toast.makeText(context, !guarded ? "Chat marked as Guarded" : "Guard removed", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, !guarded ? "Chat guarded" : "Guard removed", Toast.LENGTH_SHORT).show();
         });
 
         boolean locked = ChatLockManager.isLocked(dialogId);
-        labels.add(locked ? "Remove Chat Lock" : "Lock Chat (PIN / Biometric)");
+        labels.add(locked ? "Unlock Chat" : "Lock Chat");
         actions.add(() -> {
             if (locked) {
                 ChatLockManager.removeLock(dialogId);
@@ -107,7 +98,7 @@ public final class VayuChatMenu {
         });
 
         new AlertDialog.Builder(context)
-                .setTitle("VAYU Tools")
+                .setTitle("Vayu Tools")
                 .setItems(labels.toArray(new CharSequence[0]), (d, which) -> actions.get(which).run())
                 .show();
     }
@@ -132,13 +123,15 @@ public final class VayuChatMenu {
                 .show();
     }
 
-    private static void showSetLockPinDialog(Context context, long dialogId) {
+    public static void showSetLockPinDialog(Context context, long dialogId) {
         LinearLayout ll = new LinearLayout(context);
         ll.setOrientation(LinearLayout.VERTICAL);
         int pad = AndroidUtilities.dp(20);
         ll.setPadding(pad, AndroidUtilities.dp(8), pad, 0);
         EditText et = new EditText(context);
         et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        et.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        et.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray2));
         et.setHint("Enter PIN (min 4 digits)");
         ll.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -152,17 +145,21 @@ public final class VayuChatMenu {
                         Toast.makeText(context, "PIN must be at least 4 digits", Toast.LENGTH_SHORT).show();
                         return;
                     }
+                    if (VayuConfig.isDecoyPinEnabled() && ChatLockManager.isDecoyMatch(pin)) {
+                        Toast.makeText(context, "Chat PIN cannot match your Decoy PIN", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     ChatLockManager.setLock(dialogId, pin, true);
-                    Toast.makeText(context, "Chat locked with PIN & Biometric", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(context, "Chat locked", Toast.LENGTH_SHORT).show();
                 })
                 .show();
     }
 
-    private static void showSnoozePicker(Context context, int account, long dialogId, String chatTitle) {
+    public static void showSnoozePicker(Context context, int account, long dialogId, String chatTitle) {
         CharSequence[] options = {"30 minutes", "1 hour", "3 hours", "8 hours", "24 hours"};
         long[] minutes = {30, 60, 180, 480, 1440};
         new AlertDialog.Builder(context)
-                .setTitle("Snooze Chat For...")
+                .setTitle("Snooze Chat")
                 .setItems(options, (d, which) -> {
                     SnoozeManager.snoozeChat(context, account, dialogId, chatTitle, minutes[which]);
                     Toast.makeText(context, "Snoozed for " + options[which], Toast.LENGTH_SHORT).show();

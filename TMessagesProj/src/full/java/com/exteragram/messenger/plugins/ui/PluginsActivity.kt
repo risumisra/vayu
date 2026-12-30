@@ -28,7 +28,6 @@ import com.exteragram.messenger.editor
 import com.exteragram.messenger.pinnedPlugins
 import com.exteragram.messenger.plugins.Plugin
 import com.exteragram.messenger.plugins.PluginsController
-import com.exteragram.messenger.plugins.catalog.ui.PluginRepositoriesActivity
 import com.exteragram.messenger.plugins.ui.components.EmptyPluginsView
 import com.exteragram.messenger.plugins.ui.components.PluginCell
 import com.exteragram.messenger.plugins.ui.components.PluginCellDelegate
@@ -70,16 +69,6 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
     private var infoItem: ActionBarMenuItem? = null
     private var emptyView: EmptyPluginsView? = null
     private var isSwitchingEngineState = false
-    private var catalogButton: ProfileActivity.Button2? = null
-    private var catalogButtonScrollShown = true
-    private var catalogButtonInset = 0
-    private val catalogButtonVisibility = BoolAnimator(
-        0,
-        FactorAnimator.Target { _, _, _, _ -> updateCatalogButtonPosition() },
-        CubicBezierInterpolator.EASE_OUT_QUINT,
-        380,
-        true,
-    )
 
     override fun createView(context: Context): View {
         val contentView = super.createView(context)
@@ -94,7 +83,6 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                     listView.adapter.update(true)
                     listView.scrollToPosition(0)
                     infoItem?.visibility = View.GONE
-                    updateCatalogButton(true)
                 }
 
                 override fun onSearchCollapse() {
@@ -103,8 +91,6 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                     listView.adapter.update(true)
                     listView.scrollToPosition(0)
                     infoItem?.visibility = View.VISIBLE
-                    catalogButtonScrollShown = true
-                    updateCatalogButton(true)
                 }
 
                 override fun onTextChanged(editText: EditText) {
@@ -125,49 +111,11 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
         infoItem = actionBar.menu.addItem(1, R.drawable.msg_info)
         infoItem?.setOnClickListener { presentFragment(PluginsInfoActivity()) }
 
-        val catalogText = SpannableStringBuilder("C " + LocaleController.getString(R.string.PluginCatalog)).apply {
-            setSpan(ColoredImageSpan(R.drawable.settings_business), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        val blurSource = GlassSourceColor().apply {
-            color = getThemedColor(Theme.key_windowBackgroundWhite)
-        }
-        catalogButton = ProfileActivity.Button2(context).apply {
-            background = BlurredBackgroundDrawableViewFactory(blurSource)
-                .create(this, BlurredBackgroundColorProviderThemed(resourceProvider, Theme.key_windowBackgroundWhite))
-                .setPadding(dp(8f))
-                .setRadius(dp(22f).toFloat())
-            ScaleStateListAnimator.apply(this, .02f, 1.2f)
-            addView(
-                ButtonWithCounterView(context, resourceProvider).apply {
-                    setUseWrapContent(true)
-                    setPadding(dp(16f), 0, dp(16f), 0)
-                    setRoundRadius(19)
-                    setText(catalogText, false)
-                    stateListAnimator = null
-                },
-                LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER),
-            )
-            setOnClickListener { openCatalog() }
-        }
-        (contentView as? FrameLayout)?.addView(
-            catalogButton,
-            LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, CATALOG_BUTTON_HEIGHT.toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
-        )
-        updateCatalogButton(false)
-        updateCatalogButtonPosition()
-
         listView.setOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                 if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                     AndroidUtilities.hideKeyboard(parentActivity.currentFocus)
                 }
-            }
-
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy != 0) {
-                    catalogButtonScrollShown = dy < 0
-                }
-                updateCatalogButton(true)
             }
         })
 
@@ -232,8 +180,8 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                             "100_100"
                         )
                     localEmptyView.setTitle(LocaleController.getString(R.string.PluginsEmptyTitle))
-                    localEmptyView.setText(LocaleUtils.formatWithUsernames(LocaleController.getString(R.string.PluginsEmptyInfo)))
-                    localEmptyView.setButton(LocaleController.getString(R.string.PluginCatalogOpen), ::openCatalog)
+                    localEmptyView.setText("No plugins installed. Import a local .plugin file to get started.")
+                    localEmptyView.setButton(null, null)
                     localEmptyView.tag = 2
                 }
             }
@@ -268,7 +216,7 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
             }
         }
 
-        space = UItem.asSpace(AndroidUtilities.dp(if (searching || plugins.isEmpty()) 4f else CATALOG_BUTTON_HEIGHT - 8f))
+        space = UItem.asSpace(AndroidUtilities.dp(4f))
         space.transparent = true
         items.add(space)
     }
@@ -416,7 +364,6 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                     0.5f,
                     true,
                 )
-                updateCatalogButton(true)
                 listView.adapter.update(true)
                 isSwitchingEngineState = false
             }
@@ -427,34 +374,6 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
         } else {
             PluginsController.getInstance().shutdown(onDone)
         }
-    }
-
-    private fun hasCatalogButton(): Boolean =
-        pluginsEngine && !searching && PluginsController.getInstance().plugins.isNotEmpty()
-
-    private fun updateCatalogButton(animated: Boolean) {
-        catalogButtonVisibility.setValue(
-            hasCatalogButton() && (catalogButtonScrollShown || !listView.canScrollVertically(1)),
-            animated,
-        )
-    }
-
-    private fun updateCatalogButtonPosition() {
-        val button = catalogButton ?: return
-        val factor = catalogButtonVisibility.floatValue
-        button.translationY = -catalogButtonInset + dp(CATALOG_BUTTON_HEIGHT) * (1f - factor)
-        button.alpha = factor
-        button.visibility = if (factor > 0f) View.VISIBLE else View.INVISIBLE
-    }
-
-    override fun onInsets(left: Int, top: Int, right: Int, bottom: Int) {
-        catalogButtonInset = bottom
-        updateCatalogButtonPosition()
-        super.onInsets(left, top, right, bottom)
-    }
-
-    private fun openCatalog() {
-        presentFragment(PluginRepositoriesActivity())
     }
 
     override fun onFragmentCreate(): Boolean {
@@ -484,7 +403,6 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
                     0.5f,
                     true,
                 )
-                updateCatalogButton(true)
                 listView.adapter.update(true)
             }
 

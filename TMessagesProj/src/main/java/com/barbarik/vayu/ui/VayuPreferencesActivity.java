@@ -1,21 +1,18 @@
 package com.barbarik.vayu.ui;
 
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
-import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.ImageView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Switch;
-import android.widget.TextView;
 import android.widget.Toast;
 
-import com.barbarik.vayu.ai.CatchMeUpClient;
-import com.barbarik.vayu.ai.KeystoreSecretStore;
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.barbarik.vayu.analytics.ChatAnalyticsSheet;
 import com.barbarik.vayu.ayu.AyuFilter;
 import com.barbarik.vayu.config.VayuConfig;
@@ -23,35 +20,101 @@ import com.barbarik.vayu.data.VayuDatabase;
 import com.barbarik.vayu.ghost.LastSeenController;
 import com.barbarik.vayu.ghost.ReadReceiptEngine;
 import com.barbarik.vayu.panic.PanicController;
-import com.barbarik.vayu.security.ChatLockManager;
 import com.barbarik.vayu.theme.VayuThemes;
 import com.barbarik.vayu.updater.VayuUpdater;
 import com.exteragram.messenger.appicons.ui.AppIconsActivity;
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.ui.PluginsActivity;
-import org.telegram.messenger.browser.Browser;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
+import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.Cells.ShadowSectionCell;
+import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
+import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class VayuPreferencesActivity extends BaseFragment {
 
-    private LinearLayout contentLayout;
+    private static final int TYPE_HEADER = 0;
+    private static final int TYPE_CHECK = 1;
+    private static final int TYPE_SETTINGS = 2;
+    private static final int TYPE_SHADOW = 3;
+    private static final int TYPE_INFO = 4;
+
+    private static final int ID_READ_MODE = 1;
+    private static final int ID_FREEZE_LAST_SEEN = 2;
+    private static final int ID_PULSE_ONLINE = 3;
+    private static final int ID_PULSE_WINDOW = 4;
+    private static final int ID_HIDE_TYPING = 5;
+    private static final int ID_HIDE_STORIES = 6;
+    private static final int ID_KEEP_DELETED = 7;
+    private static final int ID_KEEP_EDITED = 8;
+    private static final int ID_SAVE_TTL = 9;
+    private static final int ID_SAVED_HISTORY = 10;
+    private static final int ID_SECRET_SCREENSHOTS = 11;
+    private static final int ID_LOCAL_PREMIUM = 12;
+    private static final int ID_REGEX_FILTERS = 13;
+    private static final int ID_PLAIN_NAMES = 14;
+    private static final int ID_PLAIN_MESSAGES = 15;
+    private static final int ID_CHAT_LOCK_SCREEN = 16;
+    private static final int ID_GUARDED_CHATS = 17;
+    private static final int ID_PANIC_AVATAR = 18;
+    private static final int ID_PANIC_SHAKE = 19;
+    private static final int ID_PANIC_SENSITIVITY = 20;
+    private static final int ID_PANIC_BAR = 21;
+    private static final int ID_PANIC_ACTION = 22;
+    private static final int ID_RICH_FORMATTING = 23;
+    private static final int ID_ANALYTICS = 24;
+    private static final int ID_MEMORY_EVICTION = 25;
+    private static final int ID_PLUGINS = 26;
+    private static final int ID_ACCENT = 27;
+    private static final int ID_SEND_FLY = 28;
+    private static final int ID_APP_ICONS = 29;
+    private static final int ID_SILENT_UPDATE = 30;
+    private static final int ID_CHECK_UPDATE = 31;
+    private static final int ID_ABOUT_SITE = 32;
+    private static final int ID_ABOUT_REPO = 33;
+    private static final int ID_ABOUT_CHANNEL = 34;
+    private static final int ID_ABOUT_GROUP = 35;
+
+    private static final class Row {
+        final int id;
+        final int type;
+        final String title;
+        final String value;
+        final boolean checked;
+        final boolean divider;
+
+        Row(int id, int type, String title, String value, boolean checked, boolean divider) {
+            this.id = id;
+            this.type = type;
+            this.title = title;
+            this.value = value;
+            this.checked = checked;
+            this.divider = divider;
+        }
+    }
+
+    private RecyclerListView listView;
+    private Adapter adapter;
+    private final List<Row> rows = new ArrayList<>();
 
     @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle("Vayu Preferences");
         actionBar.setAllowOverlayTitle(true);
-        actionBar.setBackgroundColor(VayuThemes.BG_DARK);
-        actionBar.setTitleColor(Color.parseColor("#F1F5F9"));
-        actionBar.setItemsColor(Color.parseColor("#CBD5E1"), false);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -61,322 +124,318 @@ public final class VayuPreferencesActivity extends BaseFragment {
             }
         });
 
-        ScrollView scroll = new ScrollView(context);
-        scroll.setBackgroundColor(VayuThemes.BG_DARK);
-        contentLayout = new LinearLayout(context);
-        contentLayout.setOrientation(LinearLayout.VERTICAL);
-        int pad = AndroidUtilities.dp(16);
-        contentLayout.setPadding(pad, AndroidUtilities.dp(12), pad, AndroidUtilities.dp(28));
-        scroll.addView(contentLayout);
+        FrameLayout root = new FrameLayout(context);
+        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
 
-        rebuild(context);
+        listView = new RecyclerListView(context);
+        listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+        listView.setVerticalScrollBarEnabled(false);
+        adapter = new Adapter(context);
+        listView.setAdapter(adapter);
+        listView.setOnItemClickListener((view, position) -> {
+            if (position < 0 || position >= rows.size()) {
+                return;
+            }
+            handleClick(context, view, rows.get(position));
+        });
+        root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        fragmentView = scroll;
+        rebuildRows();
+        fragmentView = root;
         return fragmentView;
     }
 
-    private void rebuild(Context context) {
-        contentLayout.removeAllViews();
+    @Override
+    public void onResume() {
+        super.onResume();
+        rebuildRows();
+    }
 
-        addSectionHeader(context, "GHOST MODE & READ RECEIPTS");
-        LinearLayout ghostCard = createCard(context);
-        addActionRow(context, ghostCard, R.drawable.msg_seen,
-                "Global Read Receipt Mode",
-                ReadReceiptEngine.getModeLabel(VayuConfig.getGlobalReadReceiptMode()),
-                () -> showReadModePicker(context));
-        addToggleRow(context, ghostCard, R.drawable.msg_secret,
-                "Freeze Last Seen",
-                "Stay offline while browsing & go offline instantly after sending",
-                VayuConfig.isFreezeLastSeenEnabled(),
-                checked -> {
-                    VayuConfig.setFreezeLastSeenEnabled(checked);
-                    if (checked) {
-                        LastSeenController.forceOffline(currentAccount);
-                    }
-                    LastSeenController.syncSchedule(context);
-                });
-        addToggleRow(context, ghostCard, R.drawable.msg_autodelete,
-                "Pulse Online Scheduler",
-                "Window " + VayuConfig.getPulseStartHour() + ":00–" + VayuConfig.getPulseEndHour() + ":00 · every " + VayuConfig.getPulseIntervalMinutes() + "m",
-                VayuConfig.isPulseOnlineEnabled(),
-                checked -> {
-                    VayuConfig.setPulseOnlineEnabled(checked);
-                    LastSeenController.syncSchedule(context);
-                });
-        addActionRow(context, ghostCard, R.drawable.msg_settings,
-                "Configure Pulse Window",
-                "Set active hours and interval",
-                () -> showPulseWindowDialog(context));
-        addToggleRow(context, ghostCard, R.drawable.msg_edit,
-                "Hide Typing & Recording",
-                "Suppress typing, voice, and video indicators",
-                VayuConfig.isHideTypingEnabled(),
-                VayuConfig::setHideTypingEnabled);
-        addToggleRow(context, ghostCard, R.drawable.msg_stories_closefriends,
-                "Hide Story Views",
-                "View stories without marking them read",
-                VayuConfig.isHideStoryViewsEnabled(),
-                VayuConfig::setHideStoryViewsEnabled);
-        addToggleRow(context, ghostCard, R.drawable.msg_delete,
-                "Keep Deleted Messages",
-                "Badge label: " + VayuConfig.getDeletedBadgeLabel(),
-                VayuConfig.isSaveDeletedMessagesEnabled(),
-                VayuConfig::setSaveDeletedMessagesEnabled);
-        addToggleRow(context, ghostCard, R.drawable.msg_edit,
-                "Keep Edited History",
-                "Badge label: " + VayuConfig.getEditedBadgeLabel(),
-                VayuConfig.isSaveEditedMessagesEnabled(),
-                VayuConfig::setSaveEditedMessagesEnabled);
-        addToggleRow(context, ghostCard, R.drawable.msg_download,
-                "Save TTL & Secret Media",
-                "Preserve disappearing photos and files locally",
-                VayuConfig.isSaveTtlMediaEnabled(),
-                VayuConfig::setSaveTtlMediaEnabled);
-        addToggleRow(context, ghostCard, R.drawable.msg_permissions,
-                "Allow Secret Chat Screenshots",
-                "Disable FLAG_SECURE restriction in secret chats",
-                VayuConfig.isAllowSecretScreenshotsEnabled(),
-                VayuConfig::setAllowSecretScreenshotsEnabled);
-        addToggleRow(context, ghostCard, R.drawable.msg_fave,
-                "Local Telegram Premium",
-                "Unlock client-side visual features locally",
-                VayuConfig.isLocalPremiumEnabled(),
-                VayuConfig::setLocalPremiumEnabled);
-        addActionRow(context, ghostCard, R.drawable.msg_search,
-                "Regex Message Filters",
-                (VayuConfig.isRegexFiltersEnabled() ? "Enabled · " : "Disabled · ") + VayuDatabase.getInstance().getRegexFilters().size() + " rule(s)",
-                () -> showRegexFiltersDialog(context));
-        contentLayout.addView(ghostCard);
+    private void rebuildRows() {
+        rows.clear();
+        VayuDatabase db = VayuDatabase.getInstance();
 
-        addSectionHeader(context, "CHAT LOCK, DECOY PIN & SNOOZE");
-        LinearLayout lockCard = createCard(context);
-        addToggleRow(context, lockCard, R.drawable.msg_seen,
-                "Mask Locked Chat Previews",
-                "Keep normal previews by default so locked chats blend in",
-                VayuConfig.isMaskLockedChatPreviewsEnabled(),
-                VayuConfig::setMaskLockedChatPreviewsEnabled);
-        addToggleRow(context, lockCard, R.drawable.msg_secret,
-                "Decoy PIN",
-                VayuConfig.isDecoyPinEnabled() ? "Opens harmless empty decoy chat" : "Off by default",
-                VayuConfig.isDecoyPinEnabled(),
-                checked -> {
-                    VayuConfig.setDecoyPinEnabled(checked);
-                    if (checked && VayuConfig.getDecoyPinHash().isEmpty()) {
-                        showDecoyPinDialog(context);
-                    }
-                });
-        addActionRow(context, lockCard, R.drawable.msg_settings,
-                "Set / Change Decoy PIN",
-                VayuConfig.getDecoyPinHash().isEmpty() ? "Not configured" : "Configured",
-                () -> showDecoyPinDialog(context));
-        addActionRow(context, lockCard, R.drawable.msg_autodelete,
-                "Active Snoozed & Locked Chats",
-                VayuDatabase.getInstance().getActiveSnoozes().size() + " snoozed · " + VayuDatabase.getInstance().getLockedChatCount() + " locked",
-                null);
-        contentLayout.addView(lockCard);
+        rows.add(new Row(0, TYPE_HEADER, "Ghost Mode & Read Receipts", null, false, false));
+        rows.add(new Row(ID_READ_MODE, TYPE_SETTINGS, "Read Receipt Mode", ReadReceiptEngine.getModeLabel(VayuConfig.getGlobalReadReceiptMode()), false, true));
+        rows.add(new Row(ID_FREEZE_LAST_SEEN, TYPE_CHECK, "Freeze Last Seen", null, VayuConfig.isFreezeLastSeenEnabled(), true));
+        rows.add(new Row(ID_PULSE_ONLINE, TYPE_CHECK, "Pulse Online Scheduler", null, VayuConfig.isPulseOnlineEnabled(), true));
+        String pulseWindow = VayuConfig.getPulseStartHour() + ":00\u2013" + VayuConfig.getPulseEndHour() + ":00 \u2022 " + VayuConfig.getPulseIntervalMinutes() + "m";
+        rows.add(new Row(ID_PULSE_WINDOW, TYPE_SETTINGS, "Pulse Window", pulseWindow, false, true));
+        rows.add(new Row(ID_HIDE_TYPING, TYPE_CHECK, "Hide Typing & Recording", null, VayuConfig.isHideTypingEnabled(), true));
+        rows.add(new Row(ID_HIDE_STORIES, TYPE_CHECK, "Hide Story Views", null, VayuConfig.isHideStoryViewsEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "Stay offline while browsing & go offline instantly after sending", null, false, false));
 
-        addSectionHeader(context, "PANIC MODE");
-        LinearLayout panicCard = createCard(context);
-        addToggleRow(context, panicCard, R.drawable.msg_photo_settings,
-                "Triple-Tap Top Bar Avatar",
-                "Trigger panic action on 3 quick taps",
-                VayuConfig.isPanicTripleTapAvatarEnabled(),
-                VayuConfig::setPanicTripleTapAvatarEnabled);
-        addToggleRow(context, panicCard, R.drawable.msg_speed,
-                "Shake Device 3 Times",
-                "Sensitivity threshold: " + (int) VayuConfig.getPanicShakeSensitivity(),
-                VayuConfig.isPanicShakeEnabled(),
-                checked -> {
-                    VayuConfig.setPanicShakeEnabled(checked);
-                    PanicController.getInstance().refreshSensorState(context);
-                });
-        addActionRow(context, panicCard, R.drawable.msg_settings,
-                "Adjust Shake Sensitivity",
-                "Current: " + (int) VayuConfig.getPanicShakeSensitivity() + " m/s²",
-                () -> showSensitivityDialog(context));
-        addToggleRow(context, panicCard, R.drawable.msg_list,
-                "Double-Tap Top Action Bar",
-                "Trigger panic action on double tap",
-                VayuConfig.isPanicDoubleTapBarEnabled(),
-                VayuConfig::setPanicDoubleTapBarEnabled);
-        addActionRow(context, panicCard, R.drawable.msg_report,
-                "Panic Action",
-                getPanicActionLabel(VayuConfig.getPanicAction()),
-                () -> showPanicActionPicker(context));
-        contentLayout.addView(panicCard);
+        rows.add(new Row(0, TYPE_HEADER, "History & Privacy", null, false, false));
+        rows.add(new Row(ID_KEEP_DELETED, TYPE_CHECK, "Keep Deleted Messages", null, VayuConfig.isSaveDeletedMessagesEnabled(), true));
+        rows.add(new Row(ID_KEEP_EDITED, TYPE_CHECK, "Keep Edited History", null, VayuConfig.isSaveEditedMessagesEnabled(), true));
+        rows.add(new Row(ID_SAVE_TTL, TYPE_CHECK, "Save TTL & Secret Media", null, VayuConfig.isSaveTtlMediaEnabled(), true));
+        rows.add(new Row(ID_SAVED_HISTORY, TYPE_SETTINGS, "Saved History", db.getDeletedMessageCount() + " saved", false, true));
+        rows.add(new Row(ID_SECRET_SCREENSHOTS, TYPE_CHECK, "Allow Secret Chat Screenshots", null, VayuConfig.isAllowSecretScreenshotsEnabled(), true));
+        rows.add(new Row(ID_LOCAL_PREMIUM, TYPE_CHECK, "Local Telegram Premium", null, VayuConfig.isLocalPremiumEnabled(), true));
+        rows.add(new Row(ID_REGEX_FILTERS, TYPE_SETTINGS, "Regex Message Filters", db.getRegexFilters().size() + " rules", false, false));
+        rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
-        addSectionHeader(context, "PRODUCTIVITY & TOOLS");
-        LinearLayout powerCard = createCard(context);
-        addToggleRow(context, powerCard, R.drawable.msg_edit,
-                "Rich Formatting Without Premium",
-                "Convert Markdown lists, headings and tables neatly",
-                VayuConfig.isRichMarkdownFormattingEnabled(),
-                VayuConfig::setRichMarkdownFormattingEnabled);
-        addActionRow(context, powerCard, R.drawable.msg_info,
-                "AI Catch Me Up Settings",
-                (VayuConfig.isAiGeminiMode() ? "Gemini" : "OpenAI-compatible") + " · " + (KeystoreSecretStore.getSecret(CatchMeUpClient.SECRET_API_KEY).isEmpty() ? "Key missing" : "Key stored"),
-                () -> showAiConfigDialog(context));
-        addActionRow(context, powerCard, R.drawable.msg_data,
-                "Offline Chat Analytics",
-                "Reply times, ghosting stats & peak hours",
-                () -> ChatAnalyticsSheet.show(context, 0L, "All Chats"));
-        addToggleRow(context, powerCard, R.drawable.msg_clearcache,
-                "Idle Chat Memory Eviction",
-                "Evict cached data after " + VayuConfig.getMemoryEvictionMinutes() + " min closed",
-                VayuConfig.isMemoryEvictionEnabled(),
-                VayuConfig::setMemoryEvictionEnabled);
-        contentLayout.addView(powerCard);
+        rows.add(new Row(0, TYPE_HEADER, "Plain Fonts", null, false, false));
+        rows.add(new Row(ID_PLAIN_NAMES, TYPE_CHECK, "Plain Fonts in Names", null, VayuConfig.isPlainFontsNamesEnabled(), true));
+        rows.add(new Row(ID_PLAIN_MESSAGES, TYPE_CHECK, "Plain Fonts in Messages", null, VayuConfig.isPlainFontsMessagesEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "Display-only normalization for stylized Unicode fonts, small caps, and mixed lookalikes. Leaves Hindi, Russian, Greek, Arabic, and CJK intact.", null, false, false));
 
-        addSectionHeader(context, "APPEARANCE, PLUGINS & UPDATES");
-        LinearLayout styleCard = createCard(context);
+        rows.add(new Row(0, TYPE_HEADER, "Chat Lock & Guard", null, false, false));
+        rows.add(new Row(ID_CHAT_LOCK_SCREEN, TYPE_SETTINGS, "Chat Lock & Decoy PIN", db.getLockedChatCount() + " locked", false, true));
+        rows.add(new Row(ID_GUARDED_CHATS, TYPE_SETTINGS, "Wrong-Chat Guard", db.getGuardedChatIds().size() + " guarded", false, false));
+        rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
+
+        rows.add(new Row(0, TYPE_HEADER, "Panic Mode", null, false, false));
+        rows.add(new Row(ID_PANIC_AVATAR, TYPE_CHECK, "Triple-Tap Top Bar Avatar", null, VayuConfig.isPanicTripleTapAvatarEnabled(), true));
+        rows.add(new Row(ID_PANIC_SHAKE, TYPE_CHECK, "Shake Device 3 Times", null, VayuConfig.isPanicShakeEnabled(), true));
+        rows.add(new Row(ID_PANIC_SENSITIVITY, TYPE_SETTINGS, "Shake Sensitivity", (int) VayuConfig.getPanicShakeSensitivity() + " m/s\u00B2", false, true));
+        rows.add(new Row(ID_PANIC_BAR, TYPE_CHECK, "Double-Tap Top Action Bar", null, VayuConfig.isPanicDoubleTapBarEnabled(), true));
+        rows.add(new Row(ID_PANIC_ACTION, TYPE_SETTINGS, "Panic Action", getPanicActionLabel(VayuConfig.getPanicAction()), false, false));
+        rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
+
+        rows.add(new Row(0, TYPE_HEADER, "Productivity", null, false, false));
+        rows.add(new Row(ID_RICH_FORMATTING, TYPE_CHECK, "Rich Formatting Without Premium", null, VayuConfig.isRichMarkdownFormattingEnabled(), true));
+        rows.add(new Row(ID_ANALYTICS, TYPE_SETTINGS, "Offline Chat Analytics", "Local SQLite", false, true));
+        rows.add(new Row(ID_MEMORY_EVICTION, TYPE_CHECK, "Idle Chat Memory Eviction", null, VayuConfig.isMemoryEvictionEnabled(), false));
+        rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
+
+        rows.add(new Row(0, TYPE_HEADER, "Appearance & Updates", null, false, false));
         if (PluginsController.isPluginEngineSupported()) {
-            addActionRow(context, styleCard, R.drawable.msg_plugins,
-                    "Plugins",
-                    "Manage Python plugins and extensions",
-                    () -> presentFragment(new PluginsActivity()));
+            rows.add(new Row(ID_PLUGINS, TYPE_SETTINGS, "Plugins", "Local only", false, true));
         }
-        addActionRow(context, styleCard, R.drawable.msg_theme,
-                "Theme Accent Preset",
-                VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()),
-                () -> showAccentPicker(context));
-        addToggleRow(context, styleCard, R.drawable.msg_send,
-                "Send-Message Fly Animation",
-                "Native frame-rate bubble transition",
-                VayuConfig.isSendFlyAnimationEnabled(),
-                VayuConfig::setSendFlyAnimationEnabled);
-        addActionRow(context, styleCard, R.drawable.msg_media,
-                "Launcher App Icons",
-                "Choose between alternate Vayu icons",
-                () -> presentFragment(new AppIconsActivity()));
-        addToggleRow(context, styleCard, R.drawable.msg_autodelete,
-                "Silent Startup Update Check",
-                "Check GitHub Releases automatically on launch",
-                VayuConfig.isSilentUpdateCheckEnabled(),
-                VayuConfig::setSilentUpdateCheckEnabled);
-        addActionRow(context, styleCard, R.drawable.msg_download,
-                "Check for Updates",
-                "Releases: " + VayuConfig.getUpdaterRepoSlug(),
-                () -> {
-                    if (getParentActivity() != null) {
-                        VayuUpdater.checkForUpdates(getParentActivity(), true);
-                    }
-                });
-        addActionRow(context, styleCard, R.drawable.msg_link,
-                "Configure Update Repository",
-                VayuConfig.getUpdaterRepoSlug(),
-                () -> showUpdaterRepoDialog(context));
-        contentLayout.addView(styleCard);
+        rows.add(new Row(ID_ACCENT, TYPE_SETTINGS, "Theme Accent Preset", VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()), false, true));
+        rows.add(new Row(ID_SEND_FLY, TYPE_CHECK, "Send-Message Fly Animation", null, VayuConfig.isSendFlyAnimationEnabled(), true));
+        rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, true));
+        rows.add(new Row(ID_SILENT_UPDATE, TYPE_CHECK, "Silent Startup Update Check", null, VayuConfig.isSilentUpdateCheckEnabled(), true));
+        rows.add(new Row(ID_CHECK_UPDATE, TYPE_SETTINGS, "Check for Updates", VayuConfig.getUpdaterRepoSlug(), false, false));
+        rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
-        addSectionHeader(context, "ABOUT");
-        LinearLayout aboutCard = createCard(context);
-        addActionRow(context, aboutCard, R.drawable.msg_info,
-                "Vayu — Made with love by Barbarik",
-                "Open-source GPLv3 · Zero telemetry",
-                () -> Browser.openUrl(getParentActivity(), VayuConfig.WEBSITE_URL));
-        addActionRow(context, aboutCard, R.drawable.msg_link,
-                "Source Code",
-                VayuConfig.GITHUB_REPO_URL,
-                () -> Browser.openUrl(getParentActivity(), VayuConfig.GITHUB_REPO_URL));
-        if (!VayuConfig.TELEGRAM_CHANNEL_URL.isEmpty()) {
-            addActionRow(context, aboutCard, R.drawable.msg_channel,
-                    "Official Channel",
-                    VayuConfig.TELEGRAM_CHANNEL_URL,
-                    () -> Browser.openUrl(getParentActivity(), VayuConfig.TELEGRAM_CHANNEL_URL));
+        rows.add(new Row(0, TYPE_HEADER, "About", null, false, false));
+        rows.add(new Row(ID_ABOUT_SITE, TYPE_SETTINGS, VayuConfig.ATTRIBUTION_TEXT, "Website", false, true));
+        boolean hasChannel = !VayuConfig.TELEGRAM_CHANNEL_URL.isEmpty();
+        boolean hasGroup = !VayuConfig.SUPPORT_GROUP_URL.isEmpty();
+        rows.add(new Row(ID_ABOUT_REPO, TYPE_SETTINGS, "Source Code", "GitHub", false, hasChannel || hasGroup));
+        if (hasChannel) {
+            rows.add(new Row(ID_ABOUT_CHANNEL, TYPE_SETTINGS, "Official Channel", "", false, hasGroup));
         }
-        if (!VayuConfig.SUPPORT_GROUP_URL.isEmpty()) {
-            addActionRow(context, aboutCard, R.drawable.msg_groups,
-                    "Support Group",
-                    VayuConfig.SUPPORT_GROUP_URL,
-                    () -> Browser.openUrl(getParentActivity(), VayuConfig.SUPPORT_GROUP_URL));
+        if (hasGroup) {
+            rows.add(new Row(ID_ABOUT_GROUP, TYPE_SETTINGS, "Support Group", "", false, false));
         }
-        contentLayout.addView(aboutCard);
+        rows.add(new Row(0, TYPE_INFO, "Open-source GPLv3. Zero telemetry, zero external catalogs, zero cloud keys.", null, false, false));
+
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
     }
 
-    private void addSectionHeader(Context context, String title) {
-        TextView tv = new TextView(context);
-        tv.setText(title);
-        tv.setTextSize(12);
-        tv.setLetterSpacing(0.06f);
-        tv.setTextColor(VayuThemes.getActiveAccentColor());
-        tv.setPadding(AndroidUtilities.dp(6), AndroidUtilities.dp(18), AndroidUtilities.dp(6), AndroidUtilities.dp(8));
-        contentLayout.addView(tv);
-    }
-
-    private LinearLayout createCard(Context context) {
-        LinearLayout card = new LinearLayout(context);
-        card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(VayuThemes.SURFACE_DARK);
-        bg.setCornerRadius(AndroidUtilities.dp(16));
-        bg.setStroke(AndroidUtilities.dp(1), VayuThemes.BORDER_DARK);
-        card.setBackground(bg);
-        card.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4));
-        return card;
-    }
-
-    private void addToggleRow(Context context, LinearLayout parent, int iconRes, String title, String subtitle, boolean initial, java.util.function.Consumer<Boolean> onToggle) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
-
-        ImageView icon = new ImageView(context);
-        icon.setImageResource(iconRes);
-        icon.setColorFilter(Color.parseColor("#94A3B8"));
-        row.addView(icon, LayoutHelper.createLinear(22, 22, 0, 0, 14, 0));
-
-        LinearLayout texts = new LinearLayout(context);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView t = new TextView(context);
-        t.setText(title);
-        t.setTextSize(15);
-        t.setTextColor(Color.parseColor("#F1F5F9"));
-        texts.addView(t);
-        TextView s = new TextView(context);
-        s.setText(subtitle);
-        s.setTextSize(12);
-        s.setTextColor(Color.parseColor("#94A3B8"));
-        texts.addView(s);
-        row.addView(texts, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
-
-        Switch sw = new Switch(context);
-        sw.setChecked(initial);
-        sw.setOnCheckedChangeListener((buttonView, isChecked) -> onToggle.accept(isChecked));
-        row.addView(sw);
-
-        row.setOnClickListener(v -> sw.setChecked(!sw.isChecked()));
-        parent.addView(row);
-    }
-
-    private void addActionRow(Context context, LinearLayout parent, int iconRes, String title, String subtitle, Runnable onClick) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
-
-        ImageView icon = new ImageView(context);
-        icon.setImageResource(iconRes);
-        icon.setColorFilter(VayuThemes.getActiveAccentColor());
-        row.addView(icon, LayoutHelper.createLinear(22, 22, 0, 0, 14, 0));
-
-        LinearLayout texts = new LinearLayout(context);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView t = new TextView(context);
-        t.setText(title);
-        t.setTextSize(15);
-        t.setTextColor(Color.parseColor("#F1F5F9"));
-        texts.addView(t);
-        TextView s = new TextView(context);
-        s.setText(subtitle);
-        s.setTextSize(12);
-        s.setTextColor(Color.parseColor("#94A3B8"));
-        texts.addView(s);
-        row.addView(texts, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-        if (onClick != null) {
-            row.setOnClickListener(v -> onClick.run());
+    private void handleClick(Context context, View view, Row row) {
+        switch (row.id) {
+            case ID_READ_MODE:
+                showReadModePicker(context);
+                break;
+            case ID_FREEZE_LAST_SEEN: {
+                boolean next = !VayuConfig.isFreezeLastSeenEnabled();
+                VayuConfig.setFreezeLastSeenEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                if (next) {
+                    LastSeenController.forceOffline(currentAccount);
+                }
+                LastSeenController.syncSchedule(context);
+                break;
+            }
+            case ID_PULSE_ONLINE: {
+                boolean next = !VayuConfig.isPulseOnlineEnabled();
+                VayuConfig.setPulseOnlineEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                LastSeenController.syncSchedule(context);
+                break;
+            }
+            case ID_PULSE_WINDOW:
+                showPulseWindowDialog(context);
+                break;
+            case ID_HIDE_TYPING: {
+                boolean next = !VayuConfig.isHideTypingEnabled();
+                VayuConfig.setHideTypingEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_HIDE_STORIES: {
+                boolean next = !VayuConfig.isHideStoryViewsEnabled();
+                VayuConfig.setHideStoryViewsEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_KEEP_DELETED: {
+                boolean next = !VayuConfig.isSaveDeletedMessagesEnabled();
+                VayuConfig.setSaveDeletedMessagesEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_KEEP_EDITED: {
+                boolean next = !VayuConfig.isSaveEditedMessagesEnabled();
+                VayuConfig.setSaveEditedMessagesEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_SAVE_TTL: {
+                boolean next = !VayuConfig.isSaveTtlMediaEnabled();
+                VayuConfig.setSaveTtlMediaEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_SAVED_HISTORY:
+                presentFragment(new SavedHistoryActivity());
+                break;
+            case ID_SECRET_SCREENSHOTS: {
+                boolean next = !VayuConfig.isAllowSecretScreenshotsEnabled();
+                VayuConfig.setAllowSecretScreenshotsEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_LOCAL_PREMIUM: {
+                boolean next = !VayuConfig.isLocalPremiumEnabled();
+                VayuConfig.setLocalPremiumEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_REGEX_FILTERS:
+                showRegexFiltersDialog(context);
+                break;
+            case ID_PLAIN_NAMES: {
+                boolean next = !VayuConfig.isPlainFontsNamesEnabled();
+                VayuConfig.setPlainFontsNamesEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_PLAIN_MESSAGES: {
+                boolean next = !VayuConfig.isPlainFontsMessagesEnabled();
+                VayuConfig.setPlainFontsMessagesEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_CHAT_LOCK_SCREEN:
+                presentFragment(new VayuPreferencesChatLockActivity());
+                break;
+            case ID_GUARDED_CHATS:
+                presentFragment(new GuardedChatsActivity());
+                break;
+            case ID_PANIC_AVATAR: {
+                boolean next = !VayuConfig.isPanicTripleTapAvatarEnabled();
+                VayuConfig.setPanicTripleTapAvatarEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_PANIC_SHAKE: {
+                boolean next = !VayuConfig.isPanicShakeEnabled();
+                VayuConfig.setPanicShakeEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                PanicController.getInstance().refreshSensorState(context);
+                break;
+            }
+            case ID_PANIC_SENSITIVITY:
+                showSensitivityDialog(context);
+                break;
+            case ID_PANIC_BAR: {
+                boolean next = !VayuConfig.isPanicDoubleTapBarEnabled();
+                VayuConfig.setPanicDoubleTapBarEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_PANIC_ACTION:
+                showPanicActionPicker(context);
+                break;
+            case ID_RICH_FORMATTING: {
+                boolean next = !VayuConfig.isRichMarkdownFormattingEnabled();
+                VayuConfig.setRichMarkdownFormattingEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_ANALYTICS:
+                ChatAnalyticsSheet.show(context, 0L, "All Chats");
+                break;
+            case ID_MEMORY_EVICTION: {
+                boolean next = !VayuConfig.isMemoryEvictionEnabled();
+                VayuConfig.setMemoryEvictionEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_PLUGINS:
+                presentFragment(new PluginsActivity());
+                break;
+            case ID_ACCENT:
+                showAccentPicker(context);
+                break;
+            case ID_SEND_FLY: {
+                boolean next = !VayuConfig.isSendFlyAnimationEnabled();
+                VayuConfig.setSendFlyAnimationEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_APP_ICONS:
+                presentFragment(new AppIconsActivity());
+                break;
+            case ID_SILENT_UPDATE: {
+                boolean next = !VayuConfig.isSilentUpdateCheckEnabled();
+                VayuConfig.setSilentUpdateCheckEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_CHECK_UPDATE:
+                if (getParentActivity() != null) {
+                    VayuUpdater.checkForUpdates(getParentActivity(), true);
+                }
+                break;
+            case ID_ABOUT_SITE:
+                Browser.openUrl(getParentActivity(), VayuConfig.WEBSITE_URL);
+                break;
+            case ID_ABOUT_REPO:
+                Browser.openUrl(getParentActivity(), VayuConfig.GITHUB_REPO_URL);
+                break;
+            case ID_ABOUT_CHANNEL:
+                Browser.openUrl(getParentActivity(), VayuConfig.TELEGRAM_CHANNEL_URL);
+                break;
+            case ID_ABOUT_GROUP:
+                Browser.openUrl(getParentActivity(), VayuConfig.SUPPORT_GROUP_URL);
+                break;
+            default:
+                break;
         }
-        parent.addView(row);
     }
 
     private String getPanicActionLabel(int action) {
@@ -384,52 +443,52 @@ public final class VayuPreferencesActivity extends BaseFragment {
             return "Lock Whole App";
         }
         if (action == VayuConfig.PANIC_ACTION_EXIT) {
-            return "Instant Exit (Remove from Recents)";
+            return "Instant Exit";
         }
-        return "Panic Blur Overlay";
+        return "Panic Blur";
     }
 
     private void showReadModePicker(Context context) {
         CharSequence[] items = {"Normal", "Read on Reply", "Ghost Reply (Never Read)"};
         new AlertDialog.Builder(context)
-                .setTitle("Global Read Receipt Mode")
+                .setTitle("Read Receipt Mode")
                 .setItems(items, (d, which) -> {
                     VayuConfig.setGlobalReadReceiptMode(which);
-                    rebuild(context);
+                    rebuildRows();
                 })
                 .show();
     }
 
     private void showPanicActionPicker(Context context) {
-        CharSequence[] items = {"Panic Blur Overlay", "Lock Whole App", "Instant Exit (Remove from Recents)"};
+        CharSequence[] items = {"Panic Blur", "Lock Whole App", "Instant Exit"};
         new AlertDialog.Builder(context)
                 .setTitle("Panic Action")
                 .setItems(items, (d, which) -> {
                     VayuConfig.setPanicAction(which);
-                    rebuild(context);
+                    rebuildRows();
                 })
                 .show();
     }
 
     private void showAccentPicker(Context context) {
-        CharSequence[] items = {"Monochrome (Default)", "Teal Dark (#14B8A6)", "Slate Dark (#94A3B8)"};
+        CharSequence[] items = {"Monochrome", "Teal Dark", "Slate Dark"};
         new AlertDialog.Builder(context)
-                .setTitle("Accent Preset")
+                .setTitle("Theme Accent Preset")
                 .setItems(items, (d, which) -> {
                     VayuConfig.setThemeAccentPreset(which);
-                    rebuild(context);
+                    rebuildRows();
                 })
                 .show();
     }
 
     private void showSensitivityDialog(Context context) {
-        CharSequence[] items = {"High (11 m/s²)", "Balanced (15 m/s²)", "Firm (20 m/s²)", "Strong (25 m/s²)"};
+        CharSequence[] items = {"High (11 m/s\u00B2)", "Balanced (15 m/s\u00B2)", "Firm (20 m/s\u00B2)", "Strong (25 m/s\u00B2)"};
         float[] vals = {11f, 15f, 20f, 25f};
         new AlertDialog.Builder(context)
                 .setTitle("Shake Sensitivity")
                 .setItems(items, (d, which) -> {
                     VayuConfig.setPanicShakeSensitivity(vals[which]);
-                    rebuild(context);
+                    rebuildRows();
                 })
                 .show();
     }
@@ -440,26 +499,15 @@ public final class VayuPreferencesActivity extends BaseFragment {
         int p = AndroidUtilities.dp(20);
         ll.setPadding(p, AndroidUtilities.dp(8), p, 0);
 
-        EditText startEt = new EditText(context);
-        startEt.setInputType(InputType.TYPE_CLASS_NUMBER);
-        startEt.setHint("Start hour (0-23)");
-        startEt.setText(String.valueOf(VayuConfig.getPulseStartHour()));
+        EditText startEt = themedNumberField(context, "Start hour (0-23)", String.valueOf(VayuConfig.getPulseStartHour()));
+        EditText endEt = themedNumberField(context, "End hour (0-23)", String.valueOf(VayuConfig.getPulseEndHour()));
+        EditText intEt = themedNumberField(context, "Interval minutes (>=15)", String.valueOf(VayuConfig.getPulseIntervalMinutes()));
         ll.addView(startEt);
-
-        EditText endEt = new EditText(context);
-        endEt.setInputType(InputType.TYPE_CLASS_NUMBER);
-        endEt.setHint("End hour (0-23)");
-        endEt.setText(String.valueOf(VayuConfig.getPulseEndHour()));
         ll.addView(endEt);
-
-        EditText intEt = new EditText(context);
-        intEt.setInputType(InputType.TYPE_CLASS_NUMBER);
-        intEt.setHint("Interval minutes (>=15)");
-        intEt.setText(String.valueOf(VayuConfig.getPulseIntervalMinutes()));
         ll.addView(intEt);
 
         new AlertDialog.Builder(context)
-                .setTitle("Pulse Online Window")
+                .setTitle("Pulse Window")
                 .setView(ll)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Save", (d, w) -> {
@@ -468,7 +516,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
                         VayuConfig.setPulseEndHour(Integer.parseInt(endEt.getText().toString().trim()));
                         VayuConfig.setPulseIntervalMinutes(Integer.parseInt(intEt.getText().toString().trim()));
                         LastSeenController.syncSchedule(context);
-                        rebuild(context);
+                        rebuildRows();
                     } catch (Exception e) {
                         Toast.makeText(context, "Invalid numbers", Toast.LENGTH_SHORT).show();
                     }
@@ -476,28 +524,14 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 .show();
     }
 
-    private void showDecoyPinDialog(Context context) {
+    private EditText themedNumberField(Context context, String hint, String value) {
         EditText et = new EditText(context);
-        et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        et.setHint("Enter decoy PIN (min 4 digits)");
-        int p = AndroidUtilities.dp(20);
-        LinearLayout ll = new LinearLayout(context);
-        ll.setPadding(p, AndroidUtilities.dp(8), p, 0);
-        ll.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        new AlertDialog.Builder(context)
-                .setTitle("Set Decoy PIN")
-                .setView(ll)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (d, w) -> {
-                    if (ChatLockManager.setDecoyPin(et.getText().toString())) {
-                        Toast.makeText(context, "Decoy PIN saved", Toast.LENGTH_SHORT).show();
-                        rebuild(context);
-                    } else {
-                        Toast.makeText(context, "PIN must be at least 4 digits", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .show();
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setHint(hint);
+        et.setText(value);
+        et.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        et.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+        return et;
     }
 
     private void showRegexFiltersDialog(Context context) {
@@ -513,84 +547,93 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 .setItems(items, (d, which) -> {
                     if (which == 0) {
                         VayuConfig.setRegexFiltersEnabled(!VayuConfig.isRegexFiltersEnabled());
-                        rebuild(context);
+                        rebuildRows();
                     } else if (which == 1) {
+                        LinearLayout ll = new LinearLayout(context);
+                        ll.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(8), AndroidUtilities.dp(20), 0);
                         EditText et = new EditText(context);
                         et.setHint("Regex pattern");
+                        et.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                        et.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+                        ll.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
                         new AlertDialog.Builder(context)
                                 .setTitle("Add Regex Rule")
-                                .setView(et)
+                                .setView(ll)
                                 .setNegativeButton("Cancel", null)
                                 .setPositiveButton("Add", (d2, w2) -> {
                                     VayuDatabase.getInstance().addRegexFilter(et.getText().toString());
                                     AyuFilter.rebuildCache();
-                                    rebuild(context);
+                                    rebuildRows();
                                 })
                                 .show();
                     } else {
                         VayuDatabase.getInstance().removeRegexFilter(existing.get(which - 2));
                         AyuFilter.rebuildCache();
-                        rebuild(context);
+                        rebuildRows();
                     }
                 })
                 .show();
     }
 
-    private void showAiConfigDialog(Context context) {
-        LinearLayout ll = new LinearLayout(context);
-        ll.setOrientation(LinearLayout.VERTICAL);
-        int p = AndroidUtilities.dp(20);
-        ll.setPadding(p, AndroidUtilities.dp(8), p, 0);
+    private final class Adapter extends RecyclerListView.SelectionAdapter {
+        private final Context context;
 
-        EditText urlEt = new EditText(context);
-        urlEt.setHint("Endpoint URL");
-        urlEt.setText(VayuConfig.getAiEndpointUrl());
-        ll.addView(urlEt);
+        Adapter(Context context) {
+            this.context = context;
+        }
 
-        EditText modelEt = new EditText(context);
-        modelEt.setHint("Model (e.g. gpt-4o-mini)");
-        modelEt.setText(VayuConfig.getAiModel());
-        ll.addView(modelEt);
+        @Override
+        public int getItemCount() {
+            return rows.size();
+        }
 
-        EditText keyEt = new EditText(context);
-        keyEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        keyEt.setHint("API Key (stored encrypted)");
-        keyEt.setText(KeystoreSecretStore.getSecret(CatchMeUpClient.SECRET_API_KEY));
-        ll.addView(keyEt);
+        @Override
+        public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            int pos = holder.getAdapterPosition();
+            return pos >= 0 && pos < rows.size() && rows.get(pos).id != 0;
+        }
 
-        Switch geminiSw = new Switch(context);
-        geminiSw.setText("Use Gemini REST format");
-        geminiSw.setTextColor(Color.parseColor("#CBD5E1"));
-        geminiSw.setChecked(VayuConfig.isAiGeminiMode());
-        ll.addView(geminiSw);
+        @Override
+        public int getItemViewType(int position) {
+            return rows.get(position).type;
+        }
 
-        new AlertDialog.Builder(context)
-                .setTitle("AI Catch Me Up")
-                .setView(ll)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (d, w) -> {
-                    VayuConfig.setAiEndpointUrl(urlEt.getText().toString());
-                    VayuConfig.setAiModel(modelEt.getText().toString());
-                    VayuConfig.setAiGeminiMode(geminiSw.isChecked());
-                    KeystoreSecretStore.putSecret(CatchMeUpClient.SECRET_API_KEY, keyEt.getText().toString().trim());
-                    Toast.makeText(context, "AI configuration saved securely", Toast.LENGTH_SHORT).show();
-                    rebuild(context);
-                })
-                .show();
-    }
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View v;
+            if (viewType == TYPE_HEADER) {
+                v = new HeaderCell(context);
+                v.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            } else if (viewType == TYPE_CHECK) {
+                v = new TextCheckCell(context);
+                v.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            } else if (viewType == TYPE_SETTINGS) {
+                v = new TextSettingsCell(context);
+                v.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            } else if (viewType == TYPE_INFO) {
+                v = new TextInfoPrivacyCell(context);
+            } else {
+                v = new ShadowSectionCell(context);
+            }
+            return new RecyclerListView.Holder(v);
+        }
 
-    private void showUpdaterRepoDialog(Context context) {
-        EditText et = new EditText(context);
-        et.setHint("owner/repo");
-        et.setText(VayuConfig.getUpdaterRepoSlug());
-        new AlertDialog.Builder(context)
-                .setTitle("GitHub Releases Repo")
-                .setView(et)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (d, w) -> {
-                    VayuConfig.setUpdaterRepoSlug(et.getText().toString());
-                    rebuild(context);
-                })
-                .show();
+        @Override
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            Row row = rows.get(position);
+            if (row.type == TYPE_HEADER) {
+                ((HeaderCell) holder.itemView).setText(row.title);
+            } else if (row.type == TYPE_CHECK) {
+                ((TextCheckCell) holder.itemView).setTextAndCheck(row.title, row.checked, row.divider);
+            } else if (row.type == TYPE_SETTINGS) {
+                ((TextSettingsCell) holder.itemView).setTextAndValue(row.title, row.value == null ? "" : row.value, row.divider);
+            } else if (row.type == TYPE_INFO) {
+                TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
+                cell.setText(row.title);
+                int bgRes = position == rows.size() - 1 ? R.drawable.greydivider_bottom : R.drawable.greydivider;
+                cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, bgRes, Theme.key_windowBackgroundGrayShadow));
+            }
+        }
     }
 }

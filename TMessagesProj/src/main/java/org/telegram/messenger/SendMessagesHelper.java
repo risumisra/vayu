@@ -3636,6 +3636,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
         }
         return getConnectionsManager().sendRequest(req, (response, error) -> {
+            com.barbarik.vayu.ghost.LastSeenController.onOutgoingMessageSent(currentAccount);
             if (error == null) {
                 getMessagesController().processUpdates((TLRPC.Updates) response, false);
             } else {
@@ -3945,6 +3946,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         waitingForVote.put(key, options);
         return getConnectionsManager().sendRequest(req, (response, error) -> {
+            com.barbarik.vayu.ghost.LastSeenController.onOutgoingMessageSent(currentAccount);
             if (error == null) {
                 voteSendTime.put(messageObject.getPollId(), 0L);
                 if (processUpdates)
@@ -3983,6 +3985,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             req.incompleted.add(task.id);
         }
         return getConnectionsManager().sendRequest(req, (response, error) -> {
+            com.barbarik.vayu.ghost.LastSeenController.onOutgoingMessageSent(currentAccount);
             if (error == null) {
                 getMessagesStorage().toggleTodo(messageObject.getDialogId(), messageObject.getId(), task.id, enabled, send_as);
                 getMessagesController().processUpdates((TLRPC.Updates) response, false);
@@ -4048,6 +4051,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             req.big = true;
         }
         getConnectionsManager().sendRequest(req, (response, error) -> {
+            com.barbarik.vayu.ghost.LastSeenController.onOutgoingMessageSent(currentAccount);
             if (response != null) {
                 getMessagesController().processUpdates((TLRPC.Updates) response, false);
                 if (callback != null) {
@@ -7774,8 +7778,21 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (!EphemeralMessagesHelper.getInstance(currentAccount).beforeSendingFinalRequest(request, msgObjs, (newReq) -> performSendMessageRequestMulti(newReq, msgObjs, originalPaths, parentObjects, delayedMessage, scheduled))) {
             return;
         }
+        if (msgObjs != null && !msgObjs.isEmpty() && LaunchActivity.instance != null) {
+            long guardDid = msgObjs.get(0).getDialogId();
+            if (com.barbarik.vayu.guard.WrongChatGuardBar.isGuarded(guardDid) && !com.barbarik.vayu.guard.WrongChatGuardBar.consumeBypassOnce(guardDid)) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    String chatTitle = com.barbarik.vayu.guard.WrongChatGuardBar.resolveTitle(currentAccount, guardDid);
+                    com.barbarik.vayu.guard.WrongChatGuardBar.confirmIfGuarded(LaunchActivity.instance, guardDid, chatTitle, "this message", () ->
+                        performSendMessageRequestMulti(request, msgObjs, originalPaths, parentObjects, delayedMessage, scheduled)
+                    );
+                });
+                return;
+            }
+        }
 
         getConnectionsManager().sendRequest(request, (response, error) -> {
+            com.barbarik.vayu.ghost.LastSeenController.onOutgoingMessageSent(currentAccount);
             if (error != null && FileRefController.isFileRefError(error.text)) {
                 final int fileRefIndex = FileRefController.getFileRefErrorIndex(error.text);
                 if (parentObjects != null) {
@@ -8168,8 +8185,36 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (!EphemeralMessagesHelper.getInstance(currentAccount).beforeSendingFinalRequest(req, msgObj, (newReq) -> performSendMessageRequest(newReq, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled))) {
             return;
         }
+        if (msgObj != null && LaunchActivity.instance != null && !(req instanceof TLRPC.TL_messages_editMessage) && !(req instanceof TLRPC.TL_messages_addPollAnswer)) {
+            long guardDid = msgObj.getDialogId();
+            if (com.barbarik.vayu.guard.WrongChatGuardBar.isGuarded(guardDid) && !com.barbarik.vayu.guard.WrongChatGuardBar.consumeBypassOnce(guardDid)) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    String chatTitle = com.barbarik.vayu.guard.WrongChatGuardBar.resolveTitle(currentAccount, guardDid);
+                    new org.telegram.ui.ActionBar.AlertDialog.Builder(LaunchActivity.instance)
+                            .setTitle("Send to " + chatTitle + "?")
+                            .setMessage("This chat is protected by Wrong-Chat Guard.")
+                            .setNegativeButton("Cancel", (d, w) -> {
+                                ArrayList<MessageObject> cancelList = new ArrayList<>();
+                                cancelList.add(msgObj);
+                                cancelSendingMessage(cancelList);
+                            })
+                            .setPositiveButton("Send", (d, w) -> {
+                                com.barbarik.vayu.guard.WrongChatGuardBar.allowNextSendOnce(guardDid);
+                                performSendMessageRequest(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled);
+                            })
+                            .setOnCancelListener(d -> {
+                                ArrayList<MessageObject> cancelList = new ArrayList<>();
+                                cancelList.add(msgObj);
+                                cancelSendingMessage(cancelList);
+                            })
+                            .show();
+                });
+                return;
+            }
+        }
 
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+            com.barbarik.vayu.ghost.LastSeenController.onOutgoingMessageSent(currentAccount);
             if (error != null && (req instanceof TLRPC.TL_messages_sendMedia || req instanceof TL_ephemeral.TL_sendMessage || req instanceof TLRPC.TL_messages_editMessage || req instanceof TLRPC.TL_messages_addPollAnswer) && FileRefController.isFileRefError(error.text)) {
                 if (FileRefController.isFileRefErrorCover(error.text)) {
                     if (removeCoverFromRequest(req)) {

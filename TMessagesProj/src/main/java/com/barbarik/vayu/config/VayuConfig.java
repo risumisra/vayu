@@ -15,10 +15,15 @@ public final class VayuConfig {
     public static final int PANIC_ACTION_LOCK = 1;
     public static final int PANIC_ACTION_EXIT = 2;
 
+    public static final int DECOY_ACTION_EMPTY_VIEW = 0;
+    public static final int DECOY_ACTION_HIDE_CHAT = 1;
+
     public static final int ACCENT_MONOCHROME = 0;
     public static final int ACCENT_TEAL = 1;
     public static final int ACCENT_SLATE = 2;
 
+    public static final String APP_NAME = "Vayu";
+    public static final String ATTRIBUTION_TEXT = "Vayu \u2014 Made with love by Barbarik";
     public static final String WEBSITE_URL = "https://vayu.barbarik.dev";
     public static final String GITHUB_REPO_URL = "https://github.com/risumisra/vayu";
     public static final String RELEASES_API_URL = "https://api.github.com/repos/risumisra/vayu/releases/latest";
@@ -236,6 +241,14 @@ public final class VayuConfig {
         getPrefs().edit().putString("decoy_pin_salt", salt == null ? "" : salt).apply();
     }
 
+    public static int getDecoyPinAction() {
+        return getPrefs().getInt("decoy_pin_action", DECOY_ACTION_EMPTY_VIEW);
+    }
+
+    public static void setDecoyPinAction(int action) {
+        getPrefs().edit().putInt("decoy_pin_action", action == DECOY_ACTION_HIDE_CHAT ? DECOY_ACTION_HIDE_CHAT : DECOY_ACTION_EMPTY_VIEW).apply();
+    }
+
     public static boolean isPanicTripleTapAvatarEnabled() {
         return getPrefs().getBoolean("panic_triple_tap_avatar", false);
     }
@@ -274,38 +287,6 @@ public final class VayuConfig {
 
     public static void setPanicAction(int action) {
         getPrefs().edit().putInt("panic_action", action).apply();
-    }
-
-    public static String getAiEndpointUrl() {
-        return getPrefs().getString("ai_endpoint_url", "https://api.openai.com/v1/chat/completions");
-    }
-
-    public static void setAiEndpointUrl(String url) {
-        getPrefs().edit().putString("ai_endpoint_url", url == null ? "" : url.trim()).apply();
-    }
-
-    public static String getAiModel() {
-        return getPrefs().getString("ai_model", "gpt-4o-mini");
-    }
-
-    public static void setAiModel(String model) {
-        getPrefs().edit().putString("ai_model", model == null ? "" : model.trim()).apply();
-    }
-
-    public static boolean isAiGeminiMode() {
-        return getPrefs().getBoolean("ai_gemini_mode", false);
-    }
-
-    public static void setAiGeminiMode(boolean gemini) {
-        getPrefs().edit().putBoolean("ai_gemini_mode", gemini).apply();
-    }
-
-    public static int getAiUnreadFetchLimit() {
-        return getPrefs().getInt("ai_unread_limit", 50);
-    }
-
-    public static void setAiUnreadFetchLimit(int limit) {
-        getPrefs().edit().putInt("ai_unread_limit", Math.max(15, Math.min(200, limit))).apply();
     }
 
     public static boolean isMemoryEvictionEnabled() {
@@ -348,20 +329,44 @@ public final class VayuConfig {
         getPrefs().edit().putBoolean("rich_markdown_formatting", value).apply();
     }
 
+    public static boolean isPlainFontsNamesEnabled() {
+        return getPrefs().getBoolean("plain_fonts_names", false);
+    }
+
+    public static void setPlainFontsNamesEnabled(boolean value) {
+        getPrefs().edit().putBoolean("plain_fonts_names", value).apply();
+    }
+
+    public static boolean isPlainFontsMessagesEnabled() {
+        return getPrefs().getBoolean("plain_fonts_messages", false);
+    }
+
+    public static void setPlainFontsMessagesEnabled(boolean value) {
+        getPrefs().edit().putBoolean("plain_fonts_messages", value).apply();
+    }
+
+    public static int getHistoryAutoPruneDays() {
+        return getPrefs().getInt("history_auto_prune_days", 0);
+    }
+
+    public static void setHistoryAutoPruneDays(int days) {
+        getPrefs().edit().putInt("history_auto_prune_days", Math.max(0, days)).apply();
+    }
+
+    public static int getHistoryAutoPruneMaxMb() {
+        return getPrefs().getInt("history_auto_prune_max_mb", 0);
+    }
+
+    public static void setHistoryAutoPruneMaxMb(int mb) {
+        getPrefs().edit().putInt("history_auto_prune_max_mb", Math.max(0, mb)).apply();
+    }
+
     public static boolean isSilentUpdateCheckEnabled() {
         return getPrefs().getBoolean("silent_update_check", true);
     }
 
     public static void setSilentUpdateCheckEnabled(boolean value) {
         getPrefs().edit().putBoolean("silent_update_check", value).apply();
-    }
-
-    public static int getAiUnreadThreshold() {
-        return getPrefs().getInt("ai_unread_threshold", 15);
-    }
-
-    public static void setAiUnreadThreshold(int threshold) {
-        getPrefs().edit().putInt("ai_unread_threshold", Math.max(5, Math.min(200, threshold))).apply();
     }
 
     public static boolean isSendFlyAnimationEnabled() {

@@ -28,19 +28,15 @@ import java.util.function.Function;
 
 public final class AyuMessageUtils {
 
-    private static final String ATTACHMENTS_FOLDER = "VAYU Saved Media";
+    private static final String ATTACHMENTS_FOLDER = "vayu_saved_media";
 
     private AyuMessageUtils() {
     }
 
     public static File getAttachmentsDirectory() {
-        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), ATTACHMENTS_FOLDER);
+        File dir = new File(org.telegram.messenger.ApplicationLoader.applicationContext.getFilesDir(), ATTACHMENTS_FOLDER);
         if (!dir.exists()) {
             dir.mkdirs();
-            try {
-                new File(dir, ".nomedia").createNewFile();
-            } catch (Exception ignored) {
-            }
         }
         return dir;
     }
