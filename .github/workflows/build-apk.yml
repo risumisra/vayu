@@ -47,21 +47,20 @@ jobs:
           SDK_LIST="$("$SDKMGR" --list 2>/dev/null || true)"
           CMAKE_PKG="$(echo "$SDK_LIST" | grep -oE 'cmake;4\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)"
           if [ -z "$CMAKE_PKG" ]; then CMAKE_PKG="cmake;4.0.2"; fi
-          PLAT37_PKG="$(echo "$SDK_LIST" | grep -oE 'platforms;android-37[^[:space:]|]*' | sort -V | tail -n 1)"
-          echo "Available 36/37 platforms:"
-          echo "$SDK_LIST" | grep -oE 'platforms;android-(36|37)[^[:space:]|]*' | sort -u || true
           echo "Installing CMake: $CMAKE_PKG"
-          PKGS=("platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "$CMAKE_PKG")
-          if [ -n "$PLAT37_PKG" ]; then
-            echo "Installing API 37 platform: $PLAT37_PKG"
-            PKGS+=("$PLAT37_PKG")
-          fi
-          "$SDKMGR" "${PKGS[@]}"
+          "$SDKMGR" \
+            "platform-tools" \
+            "platforms;android-36" \
+            "platforms;android-37.0" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "$CMAKE_PKG"
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-home-cache-cleanup: true
+          validate-wrappers: false
 
       - name: Validate required secrets
         env:
