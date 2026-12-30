@@ -93,6 +93,8 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/config/exteraGram.jks
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/google-services.json
+          else
+            rm -f TMessagesProj/google-services.json
           fi
           API_ID_CLEAN="$(printf '%s' "$TELEGRAM_API_ID" | tr -cd '0-9')"
           HASH_CLEAN="$(printf '%s' "$TELEGRAM_API_HASH" | tr -d '"\r\n\t ')"
