@@ -1,0 +1,98 @@
+name: Diagnose Live Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to inspect'
+        required: false
+        default: 'latest'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/apk
+          if [ "${{ inputs.tag }}" = "latest" ] || [ -z "${{ inputs.tag }}" ]; then
+            gh release download -R risumisra/vayu -D /tmp/apk --pattern '*.apk' --pattern '*.sha256'
+          else
+            gh release download "${{ inputs.tag }}" -R risumisra/vayu -D /tmp/apk --pattern '*.apk' --pattern '*.sha256'
+          fi
+          ls -la /tmp/apk
+          cd /tmp/apk && sha256sum *.apk && cat *.sha256
+
+      - name: Run aapt2, apksigner, zipalign, and manifest audit
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BT="$SDK_ROOT/build-tools/36.0.0"
+          if [ ! -d "$BT" ]; then
+            BT="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
+          fi
+          echo "Using build-tools: $BT"
+          APK="$(ls /tmp/apk/*.apk | head -n 1)"
+          echo "APK file: $APK"
+          echo "APK bytes: $(stat -c%s "$APK")"
+
+          echo "=== AAPT2 DUMP BADGING ==="
+          "$BT/aapt2" dump badging "$APK" | head -n 80
+
+          echo "=== APKSIGNER VERIFY ==="
+          "$BT/apksigner" verify --verbose --print-certs "$APK" || true
+
+          echo "=== ZIPALIGN 4 ==="
+          "$BT/zipalign" -c -v 4 "$APK" | tail -n 25 || true
+
+          echo "=== ZIPALIGN 16K PAGE ==="
+          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 25 || true
+
+          echo "=== LIB ABIs & COMPRESSION ==="
+          python3 - <<'PY'
+          import zipfile, collections, sys
+          apk = sys.argv[1] if len(sys.argv) > 1 else ""
+          PY
+          python3 -c '
+          import glob, zipfile, collections
+          apk = glob.glob("/tmp/apk/*.apk")[0]
+          with zipfile.ZipFile(apk) as z:
+              abis = collections.Counter()
+              compressed_so = []
+              arsc = None
+              for info in z.infolist():
+                  if info.filename == "resources.arsc":
+                      arsc = (info.compress_type, info.file_size, info.compress_size)
+                  if info.filename.startswith("lib/"):
+                      parts = info.filename.split("/")
+                      if len(parts) >= 3:
+                          abis[parts[1]] += 1
+                      if info.compress_type != 0:
+                          compressed_so.append(info.filename)
+              print("resources.arsc (compress_type, size, csize):", arsc)
+              print("lib ABIs:", dict(abis))
+              print("compressed .so count:", len(compressed_so))
+              print("total entries:", len(z.infolist()))
+              print("sample lib entries:", [i.filename for i in z.infolist() if i.filename.startswith("lib/")][:30])
+              print("python/chaquopy libs:", [i.filename for i in z.infolist() if "python" in i.filename.lower() or "chaquopy" in i.filename.lower()][:20])
+          '
+
+          echo "=== MERGED MANIFEST AUDIT ==="
+          "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifest.txt
+          echo "--- testOnly / debuggable / extractNativeLibs / sharedUserId / package ---"
+          grep -nE 'package=|android:testOnly|android:debuggable|android:extractNativeLibs|android:sharedUserId|android:versionCode|android:versionName|minSdkVersion|targetSdkVersion|compileSdkVersion' /tmp/manifest.txt | head -n 40 || true
+          echo "--- ALL android:authorities ---"
+          grep -nE 'android:authorities' /tmp/manifest.txt || true
+          echo "--- ALL custom <permission> definitions ---"
+          grep -n -A 4 'E: permission ' /tmp/manifest.txt || true
+          echo "--- ALL activity-alias entries ---"
+          grep -n -A 6 'E: activity-alias ' /tmp/manifest.txt | head -n 120 || true
+          echo "--- Check exported= missing or conflicts ---"
+          grep -nE 'org\.telegram\.messenger|com\.exteragram|com\.radolyn\.ayugram|extera|ayugram' /tmp/manifest.txt | grep -vE 'action|category|meta-data|org\.telegram\.ui\.|org\.telegram\.messenger\.(Gcm|Open|KeepAlive|Bring|Notifications|Notification|Video|Importing|Location|Music|voip|ChatsWidget|ContactsWidget|FilesMigration|car|chromecast|AutoMessage|CopyCode|Sms|Call|AppStart|Referer|Wear|StopLive|Popup|ShareBroadcast|CustomTabs|Shortcut|BackupAgent|ApplicationLoader|ACTION_|CREATE_STICKER)' | head -n 80 || true
