@@ -17,6 +17,7 @@ package com.exteragram.messenger.preferences
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.View
+import com.barbarik.vayu.ui.VayuPreferencesActivity
 import com.exteragram.messenger.plugins.PluginsController
 import com.exteragram.messenger.plugins.ui.PluginsActivity
 import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity
@@ -46,6 +47,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
 
     enum class PreferenceItem {
         HEADER_CELL,
+        VAYU_PRIVACY_CATEGORY,
         GENERAL_CATEGORY,
         APPEARANCE_CATEGORY,
         CHATS_CATEGORY,
@@ -88,6 +90,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(UItem.asCustomShadow(headerSettingsCell, 198).setId(PreferenceItem.HEADER_CELL.id))
 
         items.add(UItem.asHeader(getString(R.string.Categories)))
+        items.add(uButton(PreferenceItem.VAYU_PRIVACY_CATEGORY, "Privacy & Power", R.drawable.msg_secret, linkAlias = "vayuPrivacy"))
         items.add(uButton(PreferenceItem.GENERAL_CATEGORY, getString(R.string.General), R.drawable.msg_media, linkAlias = "general"))
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
@@ -117,6 +120,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         val clickedItem = PreferenceItem.entries[item.id - 1]
         when (clickedItem) {
             PreferenceItem.HEADER_CELL -> if (!BuildVars.PM_BUILD) (parentActivity as? LaunchActivity)?.checkAppUpdate(true)
+            PreferenceItem.VAYU_PRIVACY_CATEGORY -> presentFragment(VayuPreferencesActivity())
             PreferenceItem.GENERAL_CATEGORY -> presentFragment(GeneralPreferencesActivity())
             PreferenceItem.APPEARANCE_CATEGORY -> presentFragment(AppearancePreferencesActivity())
             PreferenceItem.CHATS_CATEGORY -> presentFragment(ChatsPreferencesActivity())

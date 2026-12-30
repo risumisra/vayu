@@ -1,0 +1,342 @@
+package com.barbarik.vayu.config;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.telegram.messenger.ApplicationLoader;
+
+public final class VayuConfig {
+
+    public static final int READ_MODE_NORMAL = 0;
+    public static final int READ_MODE_ON_REPLY = 1;
+    public static final int READ_MODE_GHOST_REPLY = 2;
+
+    public static final int PANIC_ACTION_BLUR = 0;
+    public static final int PANIC_ACTION_LOCK = 1;
+    public static final int PANIC_ACTION_EXIT = 2;
+
+    public static final int ACCENT_PURPLE = 0;
+    public static final int ACCENT_TEAL = 1;
+    public static final int ACCENT_SLATE = 2;
+
+    private static final String PREFS_NAME = "vayu_preferences";
+    private static SharedPreferences prefs;
+
+    private VayuConfig() {
+    }
+
+    private static SharedPreferences getPrefs() {
+        if (prefs == null) {
+            prefs = ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        }
+        return prefs;
+    }
+
+    public static int getGlobalReadReceiptMode() {
+        return getPrefs().getInt("read_receipt_mode", READ_MODE_NORMAL);
+    }
+
+    public static void setGlobalReadReceiptMode(int mode) {
+        getPrefs().edit().putInt("read_receipt_mode", mode).apply();
+    }
+
+    public static int getDialogReadReceiptMode(long dialogId) {
+        String key = "read_mode_dialog_" + dialogId;
+        if (getPrefs().contains(key)) {
+            return getPrefs().getInt(key, READ_MODE_NORMAL);
+        }
+        return getGlobalReadReceiptMode();
+    }
+
+    public static boolean hasDialogReadReceiptOverride(long dialogId) {
+        return getPrefs().contains("read_mode_dialog_" + dialogId);
+    }
+
+    public static void setDialogReadReceiptMode(long dialogId, int mode) {
+        getPrefs().edit().putInt("read_mode_dialog_" + dialogId, mode).apply();
+    }
+
+    public static void clearDialogReadReceiptMode(long dialogId) {
+        getPrefs().edit().remove("read_mode_dialog_" + dialogId).apply();
+    }
+
+    public static boolean isFreezeLastSeenEnabled() {
+        return getPrefs().getBoolean("freeze_last_seen", false);
+    }
+
+    public static void setFreezeLastSeenEnabled(boolean value) {
+        getPrefs().edit().putBoolean("freeze_last_seen", value).apply();
+    }
+
+    public static boolean isPulseOnlineEnabled() {
+        return getPrefs().getBoolean("pulse_online_enabled", false);
+    }
+
+    public static void setPulseOnlineEnabled(boolean value) {
+        getPrefs().edit().putBoolean("pulse_online_enabled", value).apply();
+    }
+
+    public static int getPulseIntervalMinutes() {
+        return getPrefs().getInt("pulse_interval_minutes", 30);
+    }
+
+    public static void setPulseIntervalMinutes(int minutes) {
+        getPrefs().edit().putInt("pulse_interval_minutes", Math.max(15, minutes)).apply();
+    }
+
+    public static int getPulseStartHour() {
+        return getPrefs().getInt("pulse_start_hour", 9);
+    }
+
+    public static void setPulseStartHour(int hour) {
+        getPrefs().edit().putInt("pulse_start_hour", Math.max(0, Math.min(23, hour))).apply();
+    }
+
+    public static int getPulseEndHour() {
+        return getPrefs().getInt("pulse_end_hour", 22);
+    }
+
+    public static void setPulseEndHour(int hour) {
+        getPrefs().edit().putInt("pulse_end_hour", Math.max(0, Math.min(23, hour))).apply();
+    }
+
+    public static boolean isHideTypingEnabled() {
+        return getPrefs().getBoolean("hide_typing", false);
+    }
+
+    public static void setHideTypingEnabled(boolean value) {
+        getPrefs().edit().putBoolean("hide_typing", value).apply();
+    }
+
+    public static boolean isHideStoryViewsEnabled() {
+        return getPrefs().getBoolean("hide_story_views", false);
+    }
+
+    public static void setHideStoryViewsEnabled(boolean value) {
+        getPrefs().edit().putBoolean("hide_story_views", value).apply();
+    }
+
+    public static boolean isSaveDeletedMessagesEnabled() {
+        return getPrefs().getBoolean("save_deleted_messages", true);
+    }
+
+    public static void setSaveDeletedMessagesEnabled(boolean value) {
+        getPrefs().edit().putBoolean("save_deleted_messages", value).apply();
+    }
+
+    public static boolean isSaveEditedMessagesEnabled() {
+        return getPrefs().getBoolean("save_edited_messages", true);
+    }
+
+    public static void setSaveEditedMessagesEnabled(boolean value) {
+        getPrefs().edit().putBoolean("save_edited_messages", value).apply();
+    }
+
+    public static boolean isSaveTtlMediaEnabled() {
+        return getPrefs().getBoolean("save_ttl_media", true);
+    }
+
+    public static void setSaveTtlMediaEnabled(boolean value) {
+        getPrefs().edit().putBoolean("save_ttl_media", value).apply();
+    }
+
+    public static boolean isSaveMediaEnabled() {
+        return getPrefs().getBoolean("save_media", true);
+    }
+
+    public static void setSaveMediaEnabled(boolean value) {
+        getPrefs().edit().putBoolean("save_media", value).apply();
+    }
+
+    public static boolean isSaveFormattingEnabled() {
+        return getPrefs().getBoolean("save_formatting", true);
+    }
+
+    public static void setSaveFormattingEnabled(boolean value) {
+        getPrefs().edit().putBoolean("save_formatting", value).apply();
+    }
+
+    public static boolean isLocalPremiumEnabled() {
+        return getPrefs().getBoolean("local_premium", false);
+    }
+
+    public static void setLocalPremiumEnabled(boolean value) {
+        getPrefs().edit().putBoolean("local_premium", value).apply();
+    }
+
+    public static boolean isAllowSecretScreenshotsEnabled() {
+        return getPrefs().getBoolean("allow_secret_screenshots", false);
+    }
+
+    public static void setAllowSecretScreenshotsEnabled(boolean value) {
+        getPrefs().edit().putBoolean("allow_secret_screenshots", value).apply();
+    }
+
+    public static boolean isRegexFiltersEnabled() {
+        return getPrefs().getBoolean("regex_filters_enabled", false);
+    }
+
+    public static void setRegexFiltersEnabled(boolean value) {
+        getPrefs().edit().putBoolean("regex_filters_enabled", value).apply();
+    }
+
+    public static boolean isRegexCaseInsensitive() {
+        return getPrefs().getBoolean("regex_case_insensitive", true);
+    }
+
+    public static void setRegexCaseInsensitive(boolean value) {
+        getPrefs().edit().putBoolean("regex_case_insensitive", value).apply();
+    }
+
+    public static String getDeletedBadgeLabel() {
+        return getPrefs().getString("deleted_badge_label", "deleted");
+    }
+
+    public static void setDeletedBadgeLabel(String label) {
+        getPrefs().edit().putString("deleted_badge_label", label == null || label.trim().isEmpty() ? "deleted" : label.trim()).apply();
+    }
+
+    public static String getEditedBadgeLabel() {
+        return getPrefs().getString("edited_badge_label", "edited");
+    }
+
+    public static void setEditedBadgeLabel(String label) {
+        getPrefs().edit().putString("edited_badge_label", label == null || label.trim().isEmpty() ? "edited" : label.trim()).apply();
+    }
+
+    public static boolean isDecoyPinEnabled() {
+        return getPrefs().getBoolean("decoy_pin_enabled", false);
+    }
+
+    public static void setDecoyPinEnabled(boolean value) {
+        getPrefs().edit().putBoolean("decoy_pin_enabled", value).apply();
+    }
+
+    public static String getDecoyPinHash() {
+        return getPrefs().getString("decoy_pin_hash", "");
+    }
+
+    public static void setDecoyPinHash(String hash) {
+        getPrefs().edit().putString("decoy_pin_hash", hash == null ? "" : hash).apply();
+    }
+
+    public static String getDecoyPinSalt() {
+        return getPrefs().getString("decoy_pin_salt", "");
+    }
+
+    public static void setDecoyPinSalt(String salt) {
+        getPrefs().edit().putString("decoy_pin_salt", salt == null ? "" : salt).apply();
+    }
+
+    public static boolean isPanicTripleTapAvatarEnabled() {
+        return getPrefs().getBoolean("panic_triple_tap_avatar", false);
+    }
+
+    public static void setPanicTripleTapAvatarEnabled(boolean value) {
+        getPrefs().edit().putBoolean("panic_triple_tap_avatar", value).apply();
+    }
+
+    public static boolean isPanicShakeEnabled() {
+        return getPrefs().getBoolean("panic_shake", false);
+    }
+
+    public static void setPanicShakeEnabled(boolean value) {
+        getPrefs().edit().putBoolean("panic_shake", value).apply();
+    }
+
+    public static float getPanicShakeSensitivity() {
+        return getPrefs().getFloat("panic_shake_sensitivity", 15.0f);
+    }
+
+    public static void setPanicShakeSensitivity(float threshold) {
+        getPrefs().edit().putFloat("panic_shake_sensitivity", Math.max(8.0f, Math.min(30.0f, threshold))).apply();
+    }
+
+    public static boolean isPanicDoubleTapBarEnabled() {
+        return getPrefs().getBoolean("panic_double_tap_bar", false);
+    }
+
+    public static void setPanicDoubleTapBarEnabled(boolean value) {
+        getPrefs().edit().putBoolean("panic_double_tap_bar", value).apply();
+    }
+
+    public static int getPanicAction() {
+        return getPrefs().getInt("panic_action", PANIC_ACTION_BLUR);
+    }
+
+    public static void setPanicAction(int action) {
+        getPrefs().edit().putInt("panic_action", action).apply();
+    }
+
+    public static String getAiEndpointUrl() {
+        return getPrefs().getString("ai_endpoint_url", "https://api.openai.com/v1/chat/completions");
+    }
+
+    public static void setAiEndpointUrl(String url) {
+        getPrefs().edit().putString("ai_endpoint_url", url == null ? "" : url.trim()).apply();
+    }
+
+    public static String getAiModel() {
+        return getPrefs().getString("ai_model", "gpt-4o-mini");
+    }
+
+    public static void setAiModel(String model) {
+        getPrefs().edit().putString("ai_model", model == null ? "" : model.trim()).apply();
+    }
+
+    public static boolean isAiGeminiMode() {
+        return getPrefs().getBoolean("ai_gemini_mode", false);
+    }
+
+    public static void setAiGeminiMode(boolean gemini) {
+        getPrefs().edit().putBoolean("ai_gemini_mode", gemini).apply();
+    }
+
+    public static int getAiUnreadFetchLimit() {
+        return getPrefs().getInt("ai_unread_limit", 50);
+    }
+
+    public static void setAiUnreadFetchLimit(int limit) {
+        getPrefs().edit().putInt("ai_unread_limit", Math.max(15, Math.min(200, limit))).apply();
+    }
+
+    public static boolean isMemoryEvictionEnabled() {
+        return getPrefs().getBoolean("memory_eviction_enabled", true);
+    }
+
+    public static void setMemoryEvictionEnabled(boolean value) {
+        getPrefs().edit().putBoolean("memory_eviction_enabled", value).apply();
+    }
+
+    public static int getMemoryEvictionMinutes() {
+        return getPrefs().getInt("memory_eviction_minutes", 15);
+    }
+
+    public static void setMemoryEvictionMinutes(int minutes) {
+        getPrefs().edit().putInt("memory_eviction_minutes", Math.max(5, minutes)).apply();
+    }
+
+    public static int getThemeAccentPreset() {
+        return getPrefs().getInt("theme_accent_preset", ACCENT_PURPLE);
+    }
+
+    public static void setThemeAccentPreset(int preset) {
+        getPrefs().edit().putInt("theme_accent_preset", preset).apply();
+    }
+
+    public static boolean isSendFlyAnimationEnabled() {
+        return getPrefs().getBoolean("send_fly_animation", true);
+    }
+
+    public static void setSendFlyAnimationEnabled(boolean value) {
+        getPrefs().edit().putBoolean("send_fly_animation", value).apply();
+    }
+
+    public static String getUpdaterRepoSlug() {
+        return getPrefs().getString("updater_repo_slug", "risumisra/vayu");
+    }
+
+    public static void setUpdaterRepoSlug(String slug) {
+        getPrefs().edit().putString("updater_repo_slug", slug == null || slug.trim().isEmpty() ? "risumisra/vayu" : slug.trim()).apply();
+    }
+}

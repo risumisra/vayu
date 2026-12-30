@@ -937,6 +937,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isPremiumUser(TLRPC.User currentUser) {
+        if (com.barbarik.vayu.config.VayuConfig.isLocalPremiumEnabled() && currentUser != null && currentUser.id == getUserConfig().clientUserId) {
+            return true;
+        }
         return currentUser != null && currentUser.premium && !isSupportUser(currentUser);
     }
 
@@ -9476,6 +9479,14 @@ public class MessagesController extends BaseController implements NotificationCe
                         Integer id = messages.get(a);
                         MessageObject obj = dialogMessagesByIds.get(id);
                         if (obj != null) {
+                            if (obj.messageOwner != null) {
+                                com.barbarik.vayu.ayu.AyuMessageUtils.saveDeletedMessage(
+                                        currentAccount,
+                                        getUserConfig().clientUserId,
+                                        dialogId,
+                                        topicId,
+                                        obj.messageOwner);
+                            }
                             obj.deleted = true;
                         }
                     }

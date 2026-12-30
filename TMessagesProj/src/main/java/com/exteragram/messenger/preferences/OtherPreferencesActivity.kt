@@ -162,11 +162,6 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
         }
         addDonateSection(items, donates, donateIcons)
 
-        items.add(UItem.asHeader("Google"))
-        items.add(uCheck(OtherItem.CRASHLYTICS, "Crashlytics", useGoogleCrashlytics, icon = R.drawable.msg_report, linkAlias = "crashlytics"))
-        items.add(uCheck(OtherItem.ANALYTICS, "Analytics", useGoogleAnalytics, icon = R.drawable.msg_data, linkAlias = "analytics"))
-        items.add(UItem.asShadow(getString(R.string.AnalyticsInfo)))
-
         items.add(uButton(OtherItem.EXPORT_DATA, getString(R.string.ExportData), R.drawable.msg_archive, linkAlias = "exportData"))
         items.add(uButton(OtherItem.EXPORT_SETTINGS, getString(R.string.ExportSettings), R.drawable.msg_settings, linkAlias = "exportSettings"))
         items.add(uButton(OtherItem.RESET_SETTINGS, getString(R.string.ResetSettings), R.drawable.msg_reset, linkAlias = "resetSettings"))
@@ -191,14 +186,6 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
         if (id <= 0 || id >= OtherItem.DONATE.id) return
         val clickedItem = OtherItem.entries[id - 1]
         when (clickedItem) {
-            OtherItem.CRASHLYTICS -> {
-                toggleBooleanSettingAndRefresh(item) { useGoogleCrashlytics = it }
-                handleCrashlyticsClick()
-            }
-            OtherItem.ANALYTICS -> {
-                toggleBooleanSettingAndRefresh(item) { useGoogleAnalytics = it }
-                handleAnalyticsClick()
-            }
             OtherItem.RESET_SETTINGS -> handleResetSettingsClick()
             OtherItem.DELETE_ACCOUNT -> handleDeleteAccountClick()
             OtherItem.EXPORT_SETTINGS -> PreferencesUtils.getInstance().exportSettings(this)
@@ -248,13 +235,9 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
         return null
     }
 
-    private fun handleCrashlyticsClick() =
-        ApplicationLoader.getFirebaseCrashlytics()?.isCrashlyticsCollectionEnabled = useGoogleCrashlytics
+    private fun handleCrashlyticsClick() = Unit
 
-    private fun handleAnalyticsClick() = ApplicationLoader.getFirebaseAnalytics()?.let {
-        it.setAnalyticsCollectionEnabled(useGoogleAnalytics)
-        if (!useGoogleAnalytics) it.resetAnalyticsData()
-    }
+    private fun handleAnalyticsClick() = Unit
 
     private fun handleResetSettingsClick() {
         val dialog = AlertDialog.Builder(parentActivity).apply {

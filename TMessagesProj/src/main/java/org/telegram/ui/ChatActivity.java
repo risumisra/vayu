@@ -3688,6 +3688,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        com.barbarik.vayu.memory.ChatCacheEvictor.onChatClosed(currentAccount, dialog_id);
         if (swipeActionsHelper != null) {
             swipeActionsHelper.detach();
         }
@@ -4355,6 +4356,13 @@ public class ChatActivity extends BaseFragment implements
                         args.putBoolean("addContact", true);
                         presentFragment(new ContactAddActivity(args));
                     }
+                } else if (id == com.barbarik.vayu.ui.VayuChatMenu.ITEM_VAYU_TOOLS) {
+                    if (getParentActivity() != null) {
+                        TLRPC.Dialog vayuDialog = getMessagesController().dialogs_dict.get(getDialogId());
+                        int vayuUnread = vayuDialog != null ? vayuDialog.unread_count : 0;
+                        String vayuTitle = currentChat != null ? currentChat.title : (currentUser != null ? UserObject.getUserName(currentUser) : "Chat");
+                        com.barbarik.vayu.ui.VayuChatMenu.showToolsDialog(getParentActivity(), currentAccount, getDialogId(), vayuTitle, vayuUnread, messages);
+                    }
                 } else if (id == mute) {
                     toggleMute(false);
                 } else if (id == export_history) {
@@ -4956,6 +4964,7 @@ public class ChatActivity extends BaseFragment implements
             closeTopicItem.setVisibility(currentChat != null && ChatObject.canManageTopic(currentAccount, currentChat, forumTopic) && forumTopic != null && !forumTopic.closed ? View.VISIBLE : View.GONE);
         }
 
+        com.barbarik.vayu.ui.VayuChatMenu.attachMenuItem(headerItem);
         chatMenuContextData = MenuContextBuilder.from(ChatActivity.this)
                 .withChat(currentChat)
                 .withEncryptedChat(currentEncryptedChat)

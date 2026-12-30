@@ -580,6 +580,16 @@
         </provider>
 
         <provider
+            android:name="com.barbarik.vayu.updater.VayuFileProvider"
+            android:authorities="${applicationId}.updater.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/provider_paths"/>
+        </provider>
+
+        <provider
             android:authorities="${applicationId}.notification_image_provider"
             android:name=".NotificationImageProvider"
             android:exported="false"

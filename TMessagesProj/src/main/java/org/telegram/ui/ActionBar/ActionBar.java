@@ -2511,6 +2511,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (forceSkipTouches) {
             return false;
         }
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && getContext() instanceof android.app.Activity) {
+            com.barbarik.vayu.panic.PanicController.getInstance().onActionBarTapped((android.app.Activity) getContext());
+        }
         return super.onTouchEvent(event) || interceptTouches;
     }
 

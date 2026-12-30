@@ -476,6 +476,17 @@ public class ConnectionsManager extends BaseController {
         try {
             String requestName = object.getClass().getSimpleName();
 
+            if (com.barbarik.vayu.ghost.ReadReceiptEngine.shouldInterceptRequest(currentAccount, object)) {
+                Utilities.stageQueue.postRunnable(() -> {
+                    if (onComplete != null) {
+                        onComplete.run(null, null);
+                    } else if (onCompleteTimestamp != null) {
+                        onCompleteTimestamp.run(null, null, 0);
+                    }
+                });
+                return;
+            }
+
             TLObject modifiedRequest = hooks.executePreRequestHook(requestName, currentAccount, object);
             if (modifiedRequest == null) {
                 if (BuildVars.LOGS_ENABLED) {

@@ -11480,7 +11480,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         MessagesController messagesController = AccountInstance.getInstance(currentAccount).getMessagesController();
         if (dialogsType == DIALOGS_TYPE_DEFAULT) {
-            return messagesController.getDialogs(folderId);
+            ArrayList<TLRPC.Dialog> raw = messagesController.getDialogs(folderId);
+            if (raw == null || raw.isEmpty()) {
+                return raw;
+            }
+            ArrayList<TLRPC.Dialog> filtered = new ArrayList<>(raw.size());
+            for (int i = 0; i < raw.size(); i++) {
+                TLRPC.Dialog d = raw.get(i);
+                if (d == null || !com.barbarik.vayu.snooze.SnoozeManager.isSnoozed(d.id)) {
+                    filtered.add(d);
+                }
+            }
+            return filtered;
         } else if (dialogsType == DIALOGS_TYPE_WIDGET || dialogsType == DIALOGS_TYPE_IMPORT_HISTORY) {
             return messagesController.dialogsServerOnly;
         } else if (dialogsType == DIALOGS_TYPE_ADD_USERS_TO) {
@@ -13348,12 +13359,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (searchString != null) {
                         if (getMessagesController().checkCanOpenChat(args, DialogsActivity.this)) {
-                            getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
-                            presentFragment(new ChatActivity(args));
+                            com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, did, () -> {
+                                getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
+                                presentFragment(new ChatActivity(args));
+                            });
                         }
                     } else {
                         if (getMessagesController().checkCanOpenChat(args, DialogsActivity.this)) {
-                            presentFragment(new ChatActivity(args));
+                            com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, did, () ->
+                                presentFragment(new ChatActivity(args))
+                            );
                         }
                     }
                 }
