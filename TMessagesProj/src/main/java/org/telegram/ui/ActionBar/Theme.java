@@ -9320,7 +9320,11 @@ public class Theme {
         if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
             return 0x00ffffff;
         }
-        return getRawColor(key, isDefault, ignoreAnimation);
+        int rawColor = getRawColor(key, isDefault, ignoreAnimation);
+        if (com.barbarik.vayu.theme.VayuThemes.hasOverride(key)) {
+            return com.barbarik.vayu.theme.VayuThemes.resolveOverride(key, rawColor);
+        }
+        return rawColor;
     }
 
     private static boolean resolvingDividerColor;

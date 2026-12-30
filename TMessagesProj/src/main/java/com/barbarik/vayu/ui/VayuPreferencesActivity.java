@@ -27,6 +27,7 @@ import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.ui.PluginsActivity;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -40,6 +41,7 @@ import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.PrivacyControlActivity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,40 +55,50 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int TYPE_INFO = 4;
 
     private static final int ID_READ_MODE = 1;
-    private static final int ID_FREEZE_LAST_SEEN = 2;
-    private static final int ID_PULSE_ONLINE = 3;
-    private static final int ID_PULSE_WINDOW = 4;
-    private static final int ID_HIDE_TYPING = 5;
-    private static final int ID_HIDE_STORIES = 6;
-    private static final int ID_KEEP_DELETED = 7;
-    private static final int ID_KEEP_EDITED = 8;
-    private static final int ID_SAVE_TTL = 9;
-    private static final int ID_SAVED_HISTORY = 10;
-    private static final int ID_SECRET_SCREENSHOTS = 11;
+    private static final int ID_STAY_OFFLINE = 2;
+    private static final int ID_NATIVE_LAST_SEEN = 3;
+    private static final int ID_PULSE_ONLINE = 4;
+    private static final int ID_PULSE_WINDOW = 5;
+    private static final int ID_HIDE_TYPING = 6;
+    private static final int ID_HIDE_STORIES = 7;
+    private static final int ID_KEEP_DELETED = 8;
+    private static final int ID_KEEP_EDITED = 9;
+    private static final int ID_SAVE_TTL = 10;
+    private static final int ID_SAVED_HISTORY = 11;
     private static final int ID_LOCAL_PREMIUM = 12;
     private static final int ID_REGEX_FILTERS = 13;
-    private static final int ID_PLAIN_NAMES = 14;
-    private static final int ID_PLAIN_MESSAGES = 15;
-    private static final int ID_CHAT_LOCK_SCREEN = 16;
-    private static final int ID_GUARDED_CHATS = 17;
-    private static final int ID_PANIC_AVATAR = 18;
-    private static final int ID_PANIC_SHAKE = 19;
-    private static final int ID_PANIC_SENSITIVITY = 20;
-    private static final int ID_PANIC_BAR = 21;
-    private static final int ID_PANIC_ACTION = 22;
-    private static final int ID_RICH_FORMATTING = 23;
-    private static final int ID_ANALYTICS = 24;
-    private static final int ID_MEMORY_EVICTION = 25;
-    private static final int ID_PLUGINS = 26;
-    private static final int ID_ACCENT = 27;
-    private static final int ID_SEND_FLY = 28;
-    private static final int ID_APP_ICONS = 29;
-    private static final int ID_SILENT_UPDATE = 30;
-    private static final int ID_CHECK_UPDATE = 31;
-    private static final int ID_ABOUT_SITE = 32;
-    private static final int ID_ABOUT_REPO = 33;
-    private static final int ID_ABOUT_CHANNEL = 34;
-    private static final int ID_ABOUT_GROUP = 35;
+    private static final int ID_PROTECTED_COPY_SAVE = 14;
+    private static final int ID_PROTECTED_FORWARD = 15;
+    private static final int ID_PROTECTED_SCREENSHOTS = 16;
+    private static final int ID_SECRET_SCREENSHOTS = 17;
+    private static final int ID_PLAIN_NAMES = 18;
+    private static final int ID_PLAIN_MESSAGES = 19;
+    private static final int ID_PLAIN_SCOPE = 20;
+    private static final int ID_STRIP_EMOJIS = 21;
+    private static final int ID_STRIP_SPACES = 22;
+    private static final int ID_STRIP_SIGNS = 23;
+    private static final int ID_AGGRESSIVE_LOOKALIKE = 24;
+    private static final int ID_CHAT_LOCK_SCREEN = 25;
+    private static final int ID_GUARDED_CHATS = 26;
+    private static final int ID_PANIC_AVATAR = 27;
+    private static final int ID_PANIC_SHAKE = 28;
+    private static final int ID_PANIC_SENSITIVITY = 29;
+    private static final int ID_PANIC_BAR = 30;
+    private static final int ID_PANIC_ACTION = 31;
+    private static final int ID_RICH_FORMATTING = 32;
+    private static final int ID_ANALYTICS = 33;
+    private static final int ID_MEMORY_EVICTION = 34;
+    private static final int ID_PLUGINS = 35;
+    private static final int ID_THEME_MODE = 36;
+    private static final int ID_ACCENT = 37;
+    private static final int ID_SEND_FLY = 38;
+    private static final int ID_APP_ICONS = 39;
+    private static final int ID_SILENT_UPDATE = 40;
+    private static final int ID_CHECK_UPDATE = 41;
+    private static final int ID_ABOUT_SITE = 42;
+    private static final int ID_ABOUT_REPO = 43;
+    private static final int ID_ABOUT_CHANNEL = 44;
+    private static final int ID_ABOUT_GROUP = 45;
 
     private static final class Row {
         final int id;
@@ -157,28 +169,41 @@ public final class VayuPreferencesActivity extends BaseFragment {
 
         rows.add(new Row(0, TYPE_HEADER, "Ghost Mode & Read Receipts", null, false, false));
         rows.add(new Row(ID_READ_MODE, TYPE_SETTINGS, "Read Receipt Mode", ReadReceiptEngine.getModeLabel(VayuConfig.getGlobalReadReceiptMode()), false, true));
-        rows.add(new Row(ID_FREEZE_LAST_SEEN, TYPE_CHECK, "Freeze Last Seen", null, VayuConfig.isFreezeLastSeenEnabled(), true));
+        rows.add(new Row(ID_STAY_OFFLINE, TYPE_CHECK, "Stay Offline", null, VayuConfig.isFreezeLastSeenEnabled(), true));
+        rows.add(new Row(ID_NATIVE_LAST_SEEN, TYPE_SETTINGS, "Last Seen & Online", "Privacy", false, true));
         rows.add(new Row(ID_PULSE_ONLINE, TYPE_CHECK, "Pulse Online Scheduler", null, VayuConfig.isPulseOnlineEnabled(), true));
         String pulseWindow = VayuConfig.getPulseStartHour() + ":00\u2013" + VayuConfig.getPulseEndHour() + ":00 \u2022 " + VayuConfig.getPulseIntervalMinutes() + "m";
         rows.add(new Row(ID_PULSE_WINDOW, TYPE_SETTINGS, "Pulse Window", pulseWindow, false, true));
         rows.add(new Row(ID_HIDE_TYPING, TYPE_CHECK, "Hide Typing & Recording", null, VayuConfig.isHideTypingEnabled(), true));
         rows.add(new Row(ID_HIDE_STORIES, TYPE_CHECK, "Hide Story Views", null, VayuConfig.isHideStoryViewsEnabled(), false));
-        rows.add(new Row(0, TYPE_INFO, "Stay offline while browsing & go offline instantly after sending", null, false, false));
+        rows.add(new Row(0, TYPE_INFO, "Stay offline while browsing and go offline right after sending. Telegram's server still updates your last seen minute on live sends.", null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "History & Privacy", null, false, false));
         rows.add(new Row(ID_KEEP_DELETED, TYPE_CHECK, "Keep Deleted Messages", null, VayuConfig.isSaveDeletedMessagesEnabled(), true));
         rows.add(new Row(ID_KEEP_EDITED, TYPE_CHECK, "Keep Edited History", null, VayuConfig.isSaveEditedMessagesEnabled(), true));
         rows.add(new Row(ID_SAVE_TTL, TYPE_CHECK, "Save TTL & Secret Media", null, VayuConfig.isSaveTtlMediaEnabled(), true));
         rows.add(new Row(ID_SAVED_HISTORY, TYPE_SETTINGS, "Saved History", db.getDeletedMessageCount() + " saved", false, true));
-        rows.add(new Row(ID_SECRET_SCREENSHOTS, TYPE_CHECK, "Allow Secret Chat Screenshots", null, VayuConfig.isAllowSecretScreenshotsEnabled(), true));
         rows.add(new Row(ID_LOCAL_PREMIUM, TYPE_CHECK, "Local Telegram Premium", null, VayuConfig.isLocalPremiumEnabled(), true));
         rows.add(new Row(ID_REGEX_FILTERS, TYPE_SETTINGS, "Regex Message Filters", db.getRegexFilters().size() + " rules", false, false));
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
+        rows.add(new Row(0, TYPE_HEADER, "Restricted Content", null, false, false));
+        rows.add(new Row(ID_PROTECTED_COPY_SAVE, TYPE_CHECK, "Allow Copy & Save Media", null, VayuConfig.isAllowProtectedCopyAndSaveEnabled(), true));
+        rows.add(new Row(ID_PROTECTED_FORWARD, TYPE_CHECK, "Allow Forwarding (Clean Copy)", null, VayuConfig.isAllowProtectedForwardEnabled(), true));
+        rows.add(new Row(ID_PROTECTED_SCREENSHOTS, TYPE_CHECK, "Allow Protected Screenshots", null, VayuConfig.isAllowProtectedScreenshotsEnabled(), true));
+        rows.add(new Row(ID_SECRET_SCREENSHOTS, TYPE_CHECK, "Allow Secret Chat Screenshots", null, VayuConfig.isAllowSecretScreenshotsEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "Clean copy forwards send text or downloaded media as a new message without the forward tag when a chat restricts forwarding.", null, false, false));
+
         rows.add(new Row(0, TYPE_HEADER, "Plain Fonts", null, false, false));
+        String scopeLabel = VayuConfig.getPlainFontsScope() == VayuConfig.PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY ? "Chat Tab Only" : "Everywhere";
+        rows.add(new Row(ID_PLAIN_SCOPE, TYPE_SETTINGS, "Normalization Scope", scopeLabel, false, true));
         rows.add(new Row(ID_PLAIN_NAMES, TYPE_CHECK, "Plain Fonts in Names", null, VayuConfig.isPlainFontsNamesEnabled(), true));
-        rows.add(new Row(ID_PLAIN_MESSAGES, TYPE_CHECK, "Plain Fonts in Messages", null, VayuConfig.isPlainFontsMessagesEnabled(), false));
-        rows.add(new Row(0, TYPE_INFO, "Display-only normalization for stylized Unicode fonts, small caps, and mixed lookalikes. Leaves Hindi, Russian, Greek, Arabic, and CJK intact.", null, false, false));
+        rows.add(new Row(ID_PLAIN_MESSAGES, TYPE_CHECK, "Plain Fonts in Messages", null, VayuConfig.isPlainFontsMessagesEnabled(), true));
+        rows.add(new Row(ID_STRIP_EMOJIS, TYPE_CHECK, "Strip Emojis from Names", null, VayuConfig.isStripNameEmojisEnabled(), true));
+        rows.add(new Row(ID_STRIP_SPACES, TYPE_CHECK, "Strip Extra Spaces & Padding", null, VayuConfig.isStripNameExtraSpacesEnabled(), true));
+        rows.add(new Row(ID_STRIP_SIGNS, TYPE_CHECK, "Strip Extra Signs & Symbols", null, VayuConfig.isStripNameExtraSignsEnabled(), true));
+        rows.add(new Row(ID_AGGRESSIVE_LOOKALIKE, TYPE_CHECK, "Aggressive Lookalike Script Filter", null, VayuConfig.isAggressiveLookalikeFilterEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "Display-only cleanup keeping raw usernames and copy-paste intact. Aggressive Lookalike maps pseudo-English symbols and may affect genuine CJK names.", null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "Chat Lock & Guard", null, false, false));
         rows.add(new Row(ID_CHAT_LOCK_SCREEN, TYPE_SETTINGS, "Chat Lock & Decoy PIN", db.getLockedChatCount() + " locked", false, true));
@@ -203,6 +228,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         if (PluginsController.isPluginEngineSupported()) {
             rows.add(new Row(ID_PLUGINS, TYPE_SETTINGS, "Plugins", "Local only", false, true));
         }
+        rows.add(new Row(ID_THEME_MODE, TYPE_SETTINGS, "Theme Mode", VayuThemes.getThemeModeLabel(VayuConfig.getThemeMode()), false, true));
         rows.add(new Row(ID_ACCENT, TYPE_SETTINGS, "Theme Accent Preset", VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()), false, true));
         rows.add(new Row(ID_SEND_FLY, TYPE_CHECK, "Send-Message Fly Animation", null, VayuConfig.isSendFlyAnimationEnabled(), true));
         rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, true));
@@ -211,17 +237,17 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "About", null, false, false));
-        rows.add(new Row(ID_ABOUT_SITE, TYPE_SETTINGS, VayuConfig.ATTRIBUTION_TEXT, "Website", false, true));
+        rows.add(new Row(ID_ABOUT_REPO, TYPE_SETTINGS, "Vayu", "GitHub", false, true));
         boolean hasChannel = !VayuConfig.TELEGRAM_CHANNEL_URL.isEmpty();
         boolean hasGroup = !VayuConfig.SUPPORT_GROUP_URL.isEmpty();
-        rows.add(new Row(ID_ABOUT_REPO, TYPE_SETTINGS, "Source Code", "GitHub", false, hasChannel || hasGroup));
+        rows.add(new Row(ID_ABOUT_SITE, TYPE_SETTINGS, "Website", "vayu.barbarik.dev", false, hasChannel || hasGroup));
         if (hasChannel) {
             rows.add(new Row(ID_ABOUT_CHANNEL, TYPE_SETTINGS, "Official Channel", "", false, hasGroup));
         }
         if (hasGroup) {
             rows.add(new Row(ID_ABOUT_GROUP, TYPE_SETTINGS, "Support Group", "", false, false));
         }
-        rows.add(new Row(0, TYPE_INFO, "Open-source GPLv3. Zero telemetry, zero external catalogs, zero cloud keys.", null, false, false));
+        rows.add(new Row(0, TYPE_INFO, VayuConfig.ATTRIBUTION_TEXT + "\nOpen-source GPLv3. Zero telemetry, zero external catalogs, zero cloud keys.", null, false, false));
 
         if (adapter != null) {
             adapter.notifyDataSetChanged();
@@ -233,7 +259,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_READ_MODE:
                 showReadModePicker(context);
                 break;
-            case ID_FREEZE_LAST_SEEN: {
+            case ID_STAY_OFFLINE: {
                 boolean next = !VayuConfig.isFreezeLastSeenEnabled();
                 VayuConfig.setFreezeLastSeenEnabled(next);
                 if (view instanceof TextCheckCell) {
@@ -245,6 +271,9 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 LastSeenController.syncSchedule(context);
                 break;
             }
+            case ID_NATIVE_LAST_SEEN:
+                presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN, true));
+                break;
             case ID_PULSE_ONLINE: {
                 boolean next = !VayuConfig.isPulseOnlineEnabled();
                 VayuConfig.setPulseOnlineEnabled(next);
@@ -300,6 +329,30 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_SAVED_HISTORY:
                 presentFragment(new SavedHistoryActivity());
                 break;
+            case ID_PROTECTED_COPY_SAVE: {
+                boolean next = !VayuConfig.isAllowProtectedCopyAndSaveEnabled();
+                VayuConfig.setAllowProtectedCopyAndSaveEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_PROTECTED_FORWARD: {
+                boolean next = !VayuConfig.isAllowProtectedForwardEnabled();
+                VayuConfig.setAllowProtectedForwardEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_PROTECTED_SCREENSHOTS: {
+                boolean next = !VayuConfig.isAllowProtectedScreenshotsEnabled();
+                VayuConfig.setAllowProtectedScreenshotsEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
             case ID_SECRET_SCREENSHOTS: {
                 boolean next = !VayuConfig.isAllowSecretScreenshotsEnabled();
                 VayuConfig.setAllowSecretScreenshotsEnabled(next);
@@ -319,6 +372,9 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_REGEX_FILTERS:
                 showRegexFiltersDialog(context);
                 break;
+            case ID_PLAIN_SCOPE:
+                showPlainFontsScopePicker(context);
+                break;
             case ID_PLAIN_NAMES: {
                 boolean next = !VayuConfig.isPlainFontsNamesEnabled();
                 VayuConfig.setPlainFontsNamesEnabled(next);
@@ -330,6 +386,38 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_PLAIN_MESSAGES: {
                 boolean next = !VayuConfig.isPlainFontsMessagesEnabled();
                 VayuConfig.setPlainFontsMessagesEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_STRIP_EMOJIS: {
+                boolean next = !VayuConfig.isStripNameEmojisEnabled();
+                VayuConfig.setStripNameEmojisEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_STRIP_SPACES: {
+                boolean next = !VayuConfig.isStripNameExtraSpacesEnabled();
+                VayuConfig.setStripNameExtraSpacesEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_STRIP_SIGNS: {
+                boolean next = !VayuConfig.isStripNameExtraSignsEnabled();
+                VayuConfig.setStripNameExtraSignsEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_AGGRESSIVE_LOOKALIKE: {
+                boolean next = !VayuConfig.isAggressiveLookalikeFilterEnabled();
+                VayuConfig.setAggressiveLookalikeFilterEnabled(next);
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(next);
                 }
@@ -393,6 +481,9 @@ public final class VayuPreferencesActivity extends BaseFragment {
             }
             case ID_PLUGINS:
                 presentFragment(new PluginsActivity());
+                break;
+            case ID_THEME_MODE:
+                showThemeModePicker(context);
                 break;
             case ID_ACCENT:
                 showAccentPicker(context);
@@ -459,6 +550,28 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 .show();
     }
 
+    private void showPlainFontsScopePicker(Context context) {
+        CharSequence[] items = {"Everywhere", "Chat Tab Only"};
+        new AlertDialog.Builder(context)
+                .setTitle("Normalization Scope")
+                .setItems(items, (d, which) -> {
+                    VayuConfig.setPlainFontsScope(which);
+                    rebuildRows();
+                })
+                .show();
+    }
+
+    private void showThemeModePicker(Context context) {
+        CharSequence[] items = {"Light", "Dark", "Pure Black"};
+        new AlertDialog.Builder(context)
+                .setTitle("Theme Mode")
+                .setItems(items, (d, which) -> {
+                    VayuThemes.applyThemeMode(which);
+                    rebuildRows();
+                })
+                .show();
+    }
+
     private void showPanicActionPicker(Context context) {
         CharSequence[] items = {"Panic Blur", "Lock Whole App", "Instant Exit"};
         new AlertDialog.Builder(context)
@@ -476,6 +589,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 .setTitle("Theme Accent Preset")
                 .setItems(items, (d, which) -> {
                     VayuConfig.setThemeAccentPreset(which);
+                    Theme.createCommonResources(context);
                     rebuildRows();
                 })
                 .show();

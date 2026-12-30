@@ -1465,45 +1465,62 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         if (Build.VERSION.SDK_INT < 23) {
             return;
         }
-        Activity parentActivity = AndroidUtilities.findActivity(getContext());
-        if (parentActivity != null && fingerprintView.getVisibility() == VISIBLE && !ApplicationLoader.mainInterfacePaused && (!(parentActivity instanceof LaunchActivity) || ((LaunchActivity) parentActivity).allowShowFingerprintDialog(this))) {
-            try {
-                if (isVayuChatLock() ? hasFingerprint() : (BiometricManager.from(getContext()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS && FingerprintController.isKeyReady() && !FingerprintController.checkDeviceFingerprintsChanged())) {
-                    final Executor executor = ContextCompat.getMainExecutor(getContext());
-                    BiometricPrompt prompt = new BiometricPrompt(LaunchActivity.instance, executor, new BiometricPrompt.AuthenticationCallback() {
-                        @Override
-                        public void onAuthenticationError(int errMsgId, @NonNull CharSequence errString) {
-                            FileLog.d("PasscodeView onAuthenticationError " + errMsgId + " \"" + errString + "\"");
-                            showPin(true);
-                        }
-
-                        @Override
-                        public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                            FileLog.d("PasscodeView onAuthenticationSucceeded");
-                            processDone(true);
-                        }
-
-                        @Override
-                        public void onAuthenticationFailed() {
-                            FileLog.d("PasscodeView onAuthenticationFailed");
-                            showPin(true);
-                        }
-                    });
-                    BiometricPrompt.PromptInfo.Builder promptBuilder = new BiometricPrompt.PromptInfo.Builder()
-                            .setTitle(LocaleController.getString(R.string.UnlockToUse))
-                            .setNegativeButtonText(LocaleController.getString(R.string.UsePIN));
-                    if (isVayuChatLock()) {
-                        promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK);
-                    } else {
-                        promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
-                    }
-                    final BiometricPrompt.PromptInfo promptInfo = promptBuilder.build();
-                    prompt.authenticate(promptInfo);
-                    showPin(false);
-                }
-            } catch (Exception e) {
-                FileLog.e(e);
+        try {
+            Activity parentActivity = AndroidUtilities.findActivity(getContext());
+            if (!(parentActivity instanceof androidx.fragment.app.FragmentActivity) && LaunchActivity.instance != null) {
+                parentActivity = LaunchActivity.instance;
             }
+            if (!(parentActivity instanceof androidx.fragment.app.FragmentActivity)) {
+                showPin(true);
+                return;
+            }
+            androidx.fragment.app.FragmentActivity hostActivity = (androidx.fragment.app.FragmentActivity) parentActivity;
+            if (hostActivity.isFinishing() || hostActivity.isDestroyed() || fingerprintView == null || fingerprintView.getVisibility() != VISIBLE || ApplicationLoader.mainInterfacePaused) {
+                return;
+            }
+            if (isAppLock() && hostActivity instanceof LaunchActivity && !((LaunchActivity) hostActivity).allowShowFingerprintDialog(this)) {
+                return;
+            }
+            boolean canAuth = isVayuChatLock()
+                    ? hasFingerprint()
+                    : (BiometricManager.from(getContext()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS && FingerprintController.isKeyReady() && !FingerprintController.checkDeviceFingerprintsChanged());
+            if (!canAuth) {
+                showPin(true);
+                return;
+            }
+            final Executor executor = ContextCompat.getMainExecutor(hostActivity);
+            BiometricPrompt prompt = new BiometricPrompt(hostActivity, executor, new BiometricPrompt.AuthenticationCallback() {
+                @Override
+                public void onAuthenticationError(int errMsgId, @NonNull CharSequence errString) {
+                    FileLog.d("PasscodeView onAuthenticationError " + errMsgId + " \"" + errString + "\"");
+                    AndroidUtilities.runOnUIThread(() -> showPin(true));
+                }
+
+                @Override
+                public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                    FileLog.d("PasscodeView onAuthenticationSucceeded");
+                    AndroidUtilities.runOnUIThread(() -> processDone(true));
+                }
+
+                @Override
+                public void onAuthenticationFailed() {
+                    FileLog.d("PasscodeView onAuthenticationFailed");
+                    AndroidUtilities.runOnUIThread(() -> showPin(true));
+                }
+            });
+            BiometricPrompt.PromptInfo.Builder promptBuilder = new BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(LocaleController.getString(R.string.UnlockToUse))
+                    .setNegativeButtonText(LocaleController.getString(R.string.UsePIN));
+            if (isVayuChatLock()) {
+                promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK);
+            } else {
+                promptBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+            }
+            prompt.authenticate(promptBuilder.build());
+            showPin(false);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            showPin(true);
         }
     }
 

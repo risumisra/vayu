@@ -1,7 +1,6 @@
 package com.barbarik.vayu.notes;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.text.InputType;
 import android.view.Gravity;
 import android.widget.EditText;
@@ -44,7 +43,7 @@ public final class ShadowNotesSheet {
         input.setGravity(Gravity.TOP | Gravity.START);
         input.setHint("Write a private shadow note...");
         input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        input.setHintTextColor(Color.parseColor("#64748B"));
+        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray2));
         if (existing != null) {
             input.setText(existing);
             input.setSelection(existing.length());

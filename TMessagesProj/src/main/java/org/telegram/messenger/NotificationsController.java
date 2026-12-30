@@ -1100,6 +1100,21 @@ public class NotificationsController extends BaseController implements Notificat
         if (messageObjects != null) {
             for (int i = 0; i < messageObjects.size(); ++i) {
                 final MessageObject messageObject = messageObjects.get(i);
+                if (messageObject != null && messageObject.messageOwner != null) {
+                    long vayuDid = messageObject.getDialogId();
+                    if (vayuDid != 0L && messageObject.messageOwner.date > 0) {
+                        try {
+                            com.barbarik.vayu.data.VayuDatabase.getInstance().recordMessageEvent(
+                                    vayuDid, messageObject.getId(), messageObject.isOutOwner(), messageObject.messageOwner.date * 1000L);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    if (vayuDid != 0L && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(vayuDid)) {
+                        messageObjects.remove(i);
+                        i--;
+                        continue;
+                    }
+                }
                 if (messageObject != null && messageObject.messageOwner != null&& !messageObject.isOutOwner() && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall) {
                     final TLRPC.TL_messageActionConferenceCall action = (TLRPC.TL_messageActionConferenceCall) messageObject.messageOwner.action;
                     if (!action.active && !action.missed && (getConnectionsManager().getCurrentTime() - messageObject.messageOwner.date) < getMessagesController().callRingTimeout / 1000L) {

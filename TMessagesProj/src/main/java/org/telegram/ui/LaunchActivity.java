@@ -1718,7 +1718,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public boolean allowShowFingerprintDialog(PasscodeView passcodeView) {
-        return overlayPasscodeViews.isEmpty() && this.passcodeDialog != null ? passcodeView == this.passcodeDialog.passcodeView : overlayPasscodeViews.get(overlayPasscodeViews.size() - 1) == passcodeView;
+        if (passcodeView == null) {
+            return false;
+        }
+        if (overlayPasscodeViews.isEmpty()) {
+            if (this.passcodeDialog != null) {
+                return passcodeView == this.passcodeDialog.passcodeView;
+            }
+            return true;
+        }
+        return overlayPasscodeViews.get(overlayPasscodeViews.size() - 1) == passcodeView;
     }
 
     private boolean handleIntent(Intent intent, boolean isNew, boolean restore, boolean fromPassword) {

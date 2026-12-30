@@ -1,7 +1,14 @@
 package com.barbarik.vayu.analytics;
 
+import android.os.Handler;
+import android.os.Looper;
+
+import com.barbarik.vayu.config.VayuConfig;
 import com.barbarik.vayu.data.VayuDatabase;
 import com.barbarik.vayu.data.VayuDatabase.MessageEventRecord;
+
+import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.messenger.MessagesStorage;
 
 import java.util.Calendar;
 import java.util.HashMap;
@@ -21,6 +28,51 @@ public final class ChatAnalyticsEngine {
     }
 
     private ChatAnalyticsEngine() {
+    }
+
+    public static void ensureBackfilled(int account, Runnable onDone) {
+        if (VayuConfig.isAnalyticsBackfillDone() && VayuDatabase.getInstance().getMessageEventCount() > 0) {
+            if (onDone != null) {
+                onDone.run();
+            }
+            return;
+        }
+        backfillFromMessagesStorage(account, onDone);
+    }
+
+    public static void backfillFromMessagesStorage(int account, Runnable onDone) {
+        try {
+            MessagesStorage storage = MessagesStorage.getInstance(account);
+            storage.getStorageQueue().postRunnable(() -> {
+                VayuDatabase db = VayuDatabase.getInstance();
+                try {
+                    SQLiteCursor cursor = storage.getDatabase().queryFinalized(
+                            "SELECT uid, mid, out, date FROM messages_v2 WHERE date > 0 ORDER BY date DESC LIMIT 5000");
+                    try {
+                        while (cursor.next()) {
+                            long uid = cursor.longValue(0);
+                            int mid = cursor.intValue(1);
+                            boolean out = cursor.intValue(2) != 0;
+                            long dateSec = cursor.intValue(3);
+                            if (uid != 0L && dateSec > 0L) {
+                                db.recordMessageEvent(uid, mid, out, dateSec * 1000L);
+                            }
+                        }
+                    } finally {
+                        cursor.dispose();
+                    }
+                    VayuConfig.setAnalyticsBackfillDone(true);
+                } catch (Throwable ignored) {
+                }
+                if (onDone != null) {
+                    new Handler(Looper.getMainLooper()).post(onDone);
+                }
+            });
+        } catch (Throwable ignored) {
+            if (onDone != null) {
+                onDone.run();
+            }
+        }
     }
 
     public static DialogStats computeForDialog(long dialogId) {
@@ -101,7 +153,7 @@ public final class ChatAnalyticsEngine {
 
     public static String formatDuration(long seconds) {
         if (seconds <= 0L) {
-            return "—";
+            return "\u2014";
         }
         if (seconds < 60L) {
             return seconds + "s";

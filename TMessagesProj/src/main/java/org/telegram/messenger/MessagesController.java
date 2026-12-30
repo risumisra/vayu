@@ -6770,7 +6770,7 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
-    public boolean isChatNoForwards(TLRPC.Chat chat) {
+    public boolean isRawChatNoForwards(TLRPC.Chat chat) {
         if (chat == null) {
             return false;
         }
@@ -6781,6 +6781,28 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         return chat.noforwards;
+    }
+
+    public boolean isRawPeerNoForwards(long dialogId) {
+        return dialogId > 0 ? isRawUserNoForwards(dialogId) : isRawChatNoForwards(-dialogId);
+    }
+
+    public boolean isRawUserNoForwards(long userId) {
+        return isRawUserNoForwards(getUserFull(userId));
+    }
+
+    public boolean isRawUserNoForwards(TLRPC.UserFull userFull) {
+        if (userFull == null) {
+            return false;
+        }
+        return userFull.noforwards_peer_enabled || userFull.noforwards_my_enabled;
+    }
+
+    public boolean isChatNoForwards(TLRPC.Chat chat) {
+        if (com.barbarik.vayu.config.VayuConfig.isAllowProtectedCopyAndSaveEnabled()) {
+            return false;
+        }
+        return isRawChatNoForwards(chat);
     }
 
     public boolean isChatNoForwards(long chatId) {
@@ -6796,11 +6818,10 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isUserNoForwards(TLRPC.UserFull userFull) {
-        if (userFull == null) {
+        if (com.barbarik.vayu.config.VayuConfig.isAllowProtectedCopyAndSaveEnabled()) {
             return false;
         }
-
-        return userFull.noforwards_peer_enabled || userFull.noforwards_my_enabled;
+        return isRawUserNoForwards(userFull);
     }
 
     public TLRPC.User getUser(Long id) {

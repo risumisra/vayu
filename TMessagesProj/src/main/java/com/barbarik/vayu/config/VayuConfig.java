@@ -18,12 +18,22 @@ public final class VayuConfig {
     public static final int DECOY_ACTION_EMPTY_VIEW = 0;
     public static final int DECOY_ACTION_HIDE_CHAT = 1;
 
+    public static final int PIN_MODE_UNIFIED = 0;
+    public static final int PIN_MODE_PER_CHAT = 1;
+
+    public static final int THEME_MODE_LIGHT = 0;
+    public static final int THEME_MODE_DARK = 1;
+    public static final int THEME_MODE_PURE_BLACK = 2;
+
+    public static final int PLAIN_FONTS_SCOPE_EVERYWHERE = 0;
+    public static final int PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY = 1;
+
     public static final int ACCENT_MONOCHROME = 0;
     public static final int ACCENT_TEAL = 1;
     public static final int ACCENT_SLATE = 2;
 
     public static final String APP_NAME = "Vayu";
-    public static final String ATTRIBUTION_TEXT = "Vayu \u2014 Made with love by Barbarik";
+    public static final String ATTRIBUTION_TEXT = "Vayu built with \u2764\uFE0F by Barbarik";
     public static final String WEBSITE_URL = "https://vayu.barbarik.dev";
     public static final String GITHUB_REPO_URL = "https://github.com/risumisra/vayu";
     public static final String RELEASES_API_URL = "https://api.github.com/repos/risumisra/vayu/releases/latest";
@@ -383,5 +393,129 @@ public final class VayuConfig {
 
     public static void setUpdaterRepoSlug(String slug) {
         getPrefs().edit().putString("updater_repo_slug", slug == null || slug.trim().isEmpty() ? "risumisra/vayu" : slug.trim()).apply();
+    }
+
+    public static int getPinMode() {
+        return getPrefs().getInt("chat_lock_pin_mode", PIN_MODE_UNIFIED);
+    }
+
+    public static void setPinMode(int mode) {
+        getPrefs().edit().putInt("chat_lock_pin_mode", mode == PIN_MODE_PER_CHAT ? PIN_MODE_PER_CHAT : PIN_MODE_UNIFIED).apply();
+    }
+
+    public static String getUnifiedPinHash() {
+        return getPrefs().getString("unified_pin_hash", "");
+    }
+
+    public static void setUnifiedPinHash(String hash) {
+        getPrefs().edit().putString("unified_pin_hash", hash == null ? "" : hash).apply();
+    }
+
+    public static String getUnifiedPinSalt() {
+        return getPrefs().getString("unified_pin_salt", "");
+    }
+
+    public static void setUnifiedPinSalt(String salt) {
+        getPrefs().edit().putString("unified_pin_salt", salt == null ? "" : salt).apply();
+    }
+
+    public static int getDecoyVisibleRecentMessages() {
+        return getPrefs().getInt("decoy_visible_recent_messages", 1);
+    }
+
+    public static void setDecoyVisibleRecentMessages(int count) {
+        getPrefs().edit().putInt("decoy_visible_recent_messages", Math.max(0, Math.min(20, count))).apply();
+    }
+
+    public static boolean isKeepDecoySentMessagesEnabled() {
+        return getPrefs().getBoolean("keep_decoy_sent_messages", true);
+    }
+
+    public static void setKeepDecoySentMessagesEnabled(boolean value) {
+        getPrefs().edit().putBoolean("keep_decoy_sent_messages", value).apply();
+    }
+
+    public static int getThemeMode() {
+        return getPrefs().getInt("vayu_theme_mode", THEME_MODE_DARK);
+    }
+
+    public static void setThemeMode(int mode) {
+        int clamped = THEME_MODE_DARK;
+        if (mode == THEME_MODE_LIGHT || mode == THEME_MODE_PURE_BLACK) {
+            clamped = mode;
+        }
+        getPrefs().edit().putInt("vayu_theme_mode", clamped).apply();
+    }
+
+    public static boolean isAllowProtectedCopyAndSaveEnabled() {
+        return getPrefs().getBoolean("allow_protected_copy_save", false);
+    }
+
+    public static void setAllowProtectedCopyAndSaveEnabled(boolean value) {
+        getPrefs().edit().putBoolean("allow_protected_copy_save", value).apply();
+    }
+
+    public static boolean isAllowProtectedForwardEnabled() {
+        return getPrefs().getBoolean("allow_protected_forward", false);
+    }
+
+    public static void setAllowProtectedForwardEnabled(boolean value) {
+        getPrefs().edit().putBoolean("allow_protected_forward", value).apply();
+    }
+
+    public static boolean isAllowProtectedScreenshotsEnabled() {
+        return getPrefs().getBoolean("allow_protected_screenshots", false);
+    }
+
+    public static void setAllowProtectedScreenshotsEnabled(boolean value) {
+        getPrefs().edit().putBoolean("allow_protected_screenshots", value).apply();
+    }
+
+    public static int getPlainFontsScope() {
+        return getPrefs().getInt("plain_fonts_scope", PLAIN_FONTS_SCOPE_EVERYWHERE);
+    }
+
+    public static void setPlainFontsScope(int scope) {
+        getPrefs().edit().putInt("plain_fonts_scope", scope == PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY ? PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY : PLAIN_FONTS_SCOPE_EVERYWHERE).apply();
+    }
+
+    public static boolean isStripNameEmojisEnabled() {
+        return getPrefs().getBoolean("strip_name_emojis", false);
+    }
+
+    public static void setStripNameEmojisEnabled(boolean value) {
+        getPrefs().edit().putBoolean("strip_name_emojis", value).apply();
+    }
+
+    public static boolean isStripNameExtraSpacesEnabled() {
+        return getPrefs().getBoolean("strip_name_extra_spaces", false);
+    }
+
+    public static void setStripNameExtraSpacesEnabled(boolean value) {
+        getPrefs().edit().putBoolean("strip_name_extra_spaces", value).apply();
+    }
+
+    public static boolean isStripNameExtraSignsEnabled() {
+        return getPrefs().getBoolean("strip_name_extra_signs", false);
+    }
+
+    public static void setStripNameExtraSignsEnabled(boolean value) {
+        getPrefs().edit().putBoolean("strip_name_extra_signs", value).apply();
+    }
+
+    public static boolean isAggressiveLookalikeFilterEnabled() {
+        return getPrefs().getBoolean("aggressive_lookalike_filter", false);
+    }
+
+    public static void setAggressiveLookalikeFilterEnabled(boolean value) {
+        getPrefs().edit().putBoolean("aggressive_lookalike_filter", value).apply();
+    }
+
+    public static boolean isAnalyticsBackfillDone() {
+        return getPrefs().getBoolean("analytics_backfill_done_v1", false);
+    }
+
+    public static void setAnalyticsBackfillDone(boolean value) {
+        getPrefs().edit().putBoolean("analytics_backfill_done_v1", value).apply();
     }
 }

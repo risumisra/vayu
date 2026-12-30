@@ -168,6 +168,13 @@ public final class ReadReceiptEngine {
     }
 
     public static void onOutgoingMessageSent(int account, long dialogId) {
+        if (dialogId != 0L) {
+            try {
+                com.barbarik.vayu.data.VayuDatabase.getInstance().recordMessageEvent(
+                        dialogId, (int) (System.currentTimeMillis() / 1000L), true, System.currentTimeMillis());
+            } catch (Throwable ignored) {
+            }
+        }
         int mode = VayuConfig.getDialogReadReceiptMode(dialogId);
         if (mode == VayuConfig.READ_MODE_ON_REPLY) {
             sendManualReadReceipt(account, dialogId);

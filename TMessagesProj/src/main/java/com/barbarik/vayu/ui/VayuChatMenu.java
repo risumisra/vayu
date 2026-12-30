@@ -82,7 +82,7 @@ public final class VayuChatMenu {
                 ChatLockManager.removeLock(dialogId);
                 Toast.makeText(context, "Chat unlocked", Toast.LENGTH_SHORT).show();
             } else {
-                showSetLockPinDialog(context, dialogId);
+                lockChatWithCurrentMode(context, dialogId, null);
             }
         });
 
@@ -123,7 +123,70 @@ public final class VayuChatMenu {
                 .show();
     }
 
+    public static void lockChatWithCurrentMode(Context context, long dialogId, Runnable onDone) {
+        if (VayuConfig.getPinMode() == VayuConfig.PIN_MODE_UNIFIED) {
+            if (ChatLockManager.hasUnifiedPin()) {
+                ChatLockManager.setLockWithUnifiedPin(dialogId, true);
+                Toast.makeText(context, "Chat locked", Toast.LENGTH_SHORT).show();
+                if (onDone != null) {
+                    onDone.run();
+                }
+                return;
+            }
+            showSetUnifiedPinDialog(context, () -> {
+                ChatLockManager.setLockWithUnifiedPin(dialogId, true);
+                Toast.makeText(context, "Chat locked", Toast.LENGTH_SHORT).show();
+                if (onDone != null) {
+                    onDone.run();
+                }
+            });
+            return;
+        }
+        showSetLockPinDialog(context, dialogId, onDone);
+    }
+
+    public static void showSetUnifiedPinDialog(Context context, Runnable onSaved) {
+        LinearLayout ll = new LinearLayout(context);
+        ll.setOrientation(LinearLayout.VERTICAL);
+        int pad = AndroidUtilities.dp(20);
+        ll.setPadding(pad, AndroidUtilities.dp(8), pad, 0);
+        EditText et = new EditText(context);
+        et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        et.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        et.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+        et.setHint("Enter Unified PIN (min 4 digits)");
+        ll.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        AlertDialog dialog = new AlertDialog.Builder(context)
+                .setTitle("Set Unified PIN")
+                .setView(ll)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String pin = et.getText().toString().trim();
+            if (pin.length() < 4) {
+                Toast.makeText(context, "PIN must be at least 4 digits", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (ChatLockManager.isRealPinSameAsDecoy(pin)) {
+                Toast.makeText(context, "Real PIN cannot match your Decoy PIN", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ChatLockManager.convertAllLocksToUnified(pin);
+            dialog.dismiss();
+            if (onSaved != null) {
+                onSaved.run();
+            }
+        });
+    }
+
     public static void showSetLockPinDialog(Context context, long dialogId) {
+        showSetLockPinDialog(context, dialogId, null);
+    }
+
+    public static void showSetLockPinDialog(Context context, long dialogId, Runnable onLocked) {
         LinearLayout ll = new LinearLayout(context);
         ll.setOrientation(LinearLayout.VERTICAL);
         int pad = AndroidUtilities.dp(20);
@@ -135,24 +198,30 @@ public final class VayuChatMenu {
         et.setHint("Enter PIN (min 4 digits)");
         ll.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        new AlertDialog.Builder(context)
+        AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle("Lock Chat")
                 .setView(ll)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Lock", (d, w) -> {
-                    String pin = et.getText().toString().trim();
-                    if (pin.length() < 4) {
-                        Toast.makeText(context, "PIN must be at least 4 digits", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (VayuConfig.isDecoyPinEnabled() && ChatLockManager.isDecoyMatch(pin)) {
-                        Toast.makeText(context, "Chat PIN cannot match your Decoy PIN", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    ChatLockManager.setLock(dialogId, pin, true);
-                    Toast.makeText(context, "Chat locked", Toast.LENGTH_SHORT).show();
-                })
-                .show();
+                .setPositiveButton("Lock", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String pin = et.getText().toString().trim();
+            if (pin.length() < 4) {
+                Toast.makeText(context, "PIN must be at least 4 digits", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (ChatLockManager.isRealPinSameAsDecoy(pin)) {
+                Toast.makeText(context, "Real PIN cannot match your Decoy PIN", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ChatLockManager.setLock(dialogId, pin, true);
+            Toast.makeText(context, "Chat locked", Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+            if (onLocked != null) {
+                onLocked.run();
+            }
+        });
     }
 
     public static void showSnoozePicker(Context context, int account, long dialogId, String chatTitle) {

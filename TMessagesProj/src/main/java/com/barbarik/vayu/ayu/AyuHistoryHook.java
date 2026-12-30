@@ -84,51 +84,72 @@ public final class AyuHistoryHook {
         ArrayList<Long> chatsToLoad = new ArrayList<>();
 
         for (SavedMessageRecord rec : saved) {
-            if (TextUtils.isEmpty(rec.text) && TextUtils.isEmpty(rec.mediaPath) && rec.documentSerialized == null) {
+            if (rec == null || (TextUtils.isEmpty(rec.text) && TextUtils.isEmpty(rec.mediaPath) && rec.documentSerialized == null)) {
                 continue;
             }
-            if (messagesDict != null && messagesDict.length > 0 && messagesDict[0].get(rec.messageId) != null) {
+            if (messagesDict != null && messagesDict.length > 0 && messagesDict[0] != null && messagesDict[0].get(rec.messageId) != null) {
                 continue;
             }
-            TLRPC.TL_message msg = new TLRPC.TL_message();
-            AyuMessageUtils.mapToTelegramMessage(rec, msg, currentAccount);
-            deletedKeys.add(msgKey(dialogId, msg.id));
-            injected.put(msg.id, msg);
-            if (msg.grouped_id != 0 && !groupedIds.contains(msg.grouped_id)) {
-                groupedIds.add(msg.grouped_id);
+            try {
+                TLRPC.TL_message msg = new TLRPC.TL_message();
+                AyuMessageUtils.mapToTelegramMessage(rec, msg, currentAccount);
+                if (msg.peer_id == null) {
+                    continue;
+                }
+                deletedKeys.add(msgKey(dialogId, msg.id));
+                injected.put(msg.id, msg);
+                if (msg.grouped_id != 0 && !groupedIds.contains(msg.grouped_id)) {
+                    groupedIds.add(msg.grouped_id);
+                }
+                if (msg.reply_to != null && !replyIds.contains(msg.reply_to.reply_to_msg_id)) {
+                    replyIds.add(msg.reply_to.reply_to_msg_id);
+                }
+                MessagesStorage.addUsersAndChatsFromMessage(msg, usersToLoad, chatsToLoad, null);
+            } catch (Throwable e) {
+                FileLog.e(e);
             }
-            if (msg.reply_to != null && !replyIds.contains(msg.reply_to.reply_to_msg_id)) {
-                replyIds.add(msg.reply_to.reply_to_msg_id);
-            }
-            MessagesStorage.addUsersAndChatsFromMessage(msg, usersToLoad, chatsToLoad, null);
         }
 
         for (Long gid : groupedIds) {
             for (SavedMessageRecord rec : db.getDeletedMessagesGrouped(userId, dialogId, gid)) {
-                if (injected.containsKey(rec.messageId)) {
+                if (rec == null || injected.containsKey(rec.messageId)) {
                     continue;
                 }
-                TLRPC.TL_message msg = new TLRPC.TL_message();
-                AyuMessageUtils.mapToTelegramMessage(rec, msg, currentAccount);
-                deletedKeys.add(msgKey(dialogId, msg.id));
-                injected.put(msg.id, msg);
-                MessagesStorage.addUsersAndChatsFromMessage(msg, usersToLoad, chatsToLoad, null);
+                try {
+                    TLRPC.TL_message msg = new TLRPC.TL_message();
+                    AyuMessageUtils.mapToTelegramMessage(rec, msg, currentAccount);
+                    if (msg.peer_id == null) {
+                        continue;
+                    }
+                    deletedKeys.add(msgKey(dialogId, msg.id));
+                    injected.put(msg.id, msg);
+                    MessagesStorage.addUsersAndChatsFromMessage(msg, usersToLoad, chatsToLoad, null);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
             }
         }
 
         for (Integer rid : replyIds) {
-            if (injected.containsKey(rid)) {
+            if (rid == null || injected.containsKey(rid)) {
                 continue;
             }
             SavedMessageRecord rec = db.getDeletedMessage(userId, dialogId, rid);
             if (rec == null) {
                 continue;
             }
-            TLRPC.TL_message msg = new TLRPC.TL_message();
-            AyuMessageUtils.mapToTelegramMessage(rec, msg, currentAccount);
-            deletedKeys.add(msgKey(dialogId, msg.id));
-            injected.put(msg.id, msg);
-            MessagesStorage.addUsersAndChatsFromMessage(msg, usersToLoad, chatsToLoad, null);
+            try {
+                TLRPC.TL_message msg = new TLRPC.TL_message();
+                AyuMessageUtils.mapToTelegramMessage(rec, msg, currentAccount);
+                if (msg.peer_id == null) {
+                    continue;
+                }
+                deletedKeys.add(msgKey(dialogId, msg.id));
+                injected.put(msg.id, msg);
+                MessagesStorage.addUsersAndChatsFromMessage(msg, usersToLoad, chatsToLoad, null);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
         }
 
         if (injected.size() == 0) {
@@ -159,15 +180,35 @@ public final class AyuHistoryHook {
         }
 
         for (int i = 0; i < injected.size(); i++) {
-            TLRPC.Message msg = injected.valueAt(i);
-            MessageObject mo = new MessageObject(currentAccount, msg, userMap, chatMap, false, true);
-            messArr.add(mo);
+            try {
+                TLRPC.Message msg = injected.valueAt(i);
+                if (msg == null || msg.peer_id == null) {
+                    continue;
+                }
+                MessageObject mo = new MessageObject(currentAccount, msg, userMap, chatMap, false, true);
+                messArr.add(mo);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
         }
 
-        Collections.sort(messArr, (a, b) -> {
-            int cmp = compareMessages(a, b);
-            return isSecretChat ? -cmp : cmp;
-        });
+        try {
+            Collections.sort(messArr, (a, b) -> {
+                if (a == null && b == null) {
+                    return 0;
+                }
+                if (a == null) {
+                    return 1;
+                }
+                if (b == null) {
+                    return -1;
+                }
+                int cmp = compareMessages(a, b);
+                return isSecretChat ? -cmp : cmp;
+            });
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     private static int compareMessages(MessageObject a, MessageObject b) {

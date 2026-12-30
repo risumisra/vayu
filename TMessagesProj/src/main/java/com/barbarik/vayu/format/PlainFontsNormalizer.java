@@ -125,86 +125,209 @@ public final class PlainFontsNormalizer {
     }
 
     public static String normalizeName(String text) {
-        if (!VayuConfig.isPlainFontsNamesEnabled() || TextUtils.isEmpty(text)) {
+        return normalizeName(text, false);
+    }
+
+    public static String normalizeName(String text, boolean isChannel) {
+        if (TextUtils.isEmpty(text)) {
             return text;
         }
-        return normalizeWithMap(text).text;
+        if (isChannel && VayuConfig.getPlainFontsScope() == VayuConfig.PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY) {
+            return text;
+        }
+        boolean doFonts = VayuConfig.isPlainFontsNamesEnabled();
+        boolean doEmoji = VayuConfig.isStripNameEmojisEnabled();
+        boolean doSpaces = VayuConfig.isStripNameExtraSpacesEnabled();
+        boolean doSigns = VayuConfig.isStripNameExtraSignsEnabled();
+        if (!doFonts && !doEmoji && !doSpaces && !doSigns) {
+            return text;
+        }
+        try {
+            String result = text;
+            if (doFonts) {
+                result = normalizeWithMap(result, VayuConfig.isAggressiveLookalikeFilterEnabled()).text;
+            }
+            if (doEmoji) {
+                result = stripEmojis(result);
+            }
+            if (doSigns) {
+                result = stripExtraSigns(result);
+            }
+            if (doSpaces) {
+                result = stripExtraSpacesAndPadding(result);
+            }
+            return TextUtils.isEmpty(result) ? text : result;
+        } catch (Throwable ignored) {
+            return text;
+        }
     }
 
     public static CharSequence normalizeName(CharSequence text) {
-        if (!VayuConfig.isPlainFontsNamesEnabled() || TextUtils.isEmpty(text)) {
+        return normalizeName(text, false);
+    }
+
+    public static CharSequence normalizeName(CharSequence text, boolean isChannel) {
+        if (TextUtils.isEmpty(text)) {
             return text;
         }
-        if (text instanceof Spannable) {
-            return normalizeSpannable((Spannable) text);
+        if (isChannel && VayuConfig.getPlainFontsScope() == VayuConfig.PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY) {
+            return text;
         }
-        return normalizeWithMap(text.toString()).text;
+        boolean doFonts = VayuConfig.isPlainFontsNamesEnabled();
+        boolean doEmoji = VayuConfig.isStripNameEmojisEnabled();
+        boolean doSpaces = VayuConfig.isStripNameExtraSpacesEnabled();
+        boolean doSigns = VayuConfig.isStripNameExtraSignsEnabled();
+        if (!doFonts && !doEmoji && !doSpaces && !doSigns) {
+            return text;
+        }
+        try {
+            if (text instanceof Spannable && !doEmoji && !doSigns && !doSpaces) {
+                return normalizeSpannable((Spannable) text, VayuConfig.isAggressiveLookalikeFilterEnabled());
+            }
+            String res = normalizeName(text.toString(), isChannel);
+            return TextUtils.isEmpty(res) ? text : res;
+        } catch (Throwable ignored) {
+            return text;
+        }
     }
 
     public static String normalizeMessage(String text) {
+        return normalizeMessage(text, false);
+    }
+
+    public static String normalizeMessage(String text, boolean isChannel) {
         if (!VayuConfig.isPlainFontsMessagesEnabled() || TextUtils.isEmpty(text)) {
             return text;
         }
-        return normalizeWithMap(text).text;
+        if (isChannel && VayuConfig.getPlainFontsScope() == VayuConfig.PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY) {
+            return text;
+        }
+        try {
+            return normalizeWithMap(text, VayuConfig.isAggressiveLookalikeFilterEnabled()).text;
+        } catch (Throwable ignored) {
+            return text;
+        }
     }
 
     public static CharSequence normalizeMessage(CharSequence text) {
+        return normalizeMessage(text, false);
+    }
+
+    public static CharSequence normalizeMessage(CharSequence text, boolean isChannel) {
         if (!VayuConfig.isPlainFontsMessagesEnabled() || TextUtils.isEmpty(text)) {
             return text;
         }
-        if (text instanceof Spannable) {
-            return normalizeSpannable((Spannable) text);
+        if (isChannel && VayuConfig.getPlainFontsScope() == VayuConfig.PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY) {
+            return text;
         }
-        return normalizeWithMap(text.toString()).text;
+        try {
+            if (text instanceof Spannable) {
+                return normalizeSpannable((Spannable) text, VayuConfig.isAggressiveLookalikeFilterEnabled());
+            }
+            return normalizeWithMap(text.toString(), VayuConfig.isAggressiveLookalikeFilterEnabled()).text;
+        } catch (Throwable ignored) {
+            return text;
+        }
     }
 
     public static String normalizeMessageAndRemapEntities(String text, ArrayList<TLRPC.MessageEntity> entities) {
         if (!VayuConfig.isPlainFontsMessagesEnabled() || TextUtils.isEmpty(text)) {
             return text;
         }
-        MappedResult res = normalizeWithMap(text);
-        if (entities != null && !entities.isEmpty() && !res.text.equals(text)) {
-            int origLen = text.length();
-            int newLen = res.text.length();
-            for (int i = 0; i < entities.size(); i++) {
-                TLRPC.MessageEntity e = entities.get(i);
-                if (e == null) {
-                    continue;
+        try {
+            MappedResult res = normalizeWithMap(text, VayuConfig.isAggressiveLookalikeFilterEnabled());
+            if (entities != null && !entities.isEmpty() && !res.text.equals(text)) {
+                int origLen = text.length();
+                int newLen = res.text.length();
+                int mapLen = res.offsetMap.length;
+                for (int i = entities.size() - 1; i >= 0; i--) {
+                    TLRPC.MessageEntity e = entities.get(i);
+                    if (e == null) {
+                        entities.remove(i);
+                        continue;
+                    }
+                    int s = Math.max(0, Math.min(origLen, e.offset));
+                    int end = Math.max(s, Math.min(origLen, e.offset + e.length));
+                    int si = Math.max(0, Math.min(mapLen - 1, s));
+                    int ei = Math.max(si, Math.min(mapLen - 1, end));
+                    int newStart = Math.max(0, Math.min(newLen, res.offsetMap[si]));
+                    int newEnd = Math.max(newStart, Math.min(newLen, res.offsetMap[ei]));
+                    newStart = clampToCodePointBoundary(res.text, newStart);
+                    newEnd = clampToCodePointBoundary(res.text, newEnd);
+                    if (newEnd < newStart) {
+                        newEnd = newStart;
+                    }
+                    if (newEnd == newStart && e.length > 0) {
+                        entities.remove(i);
+                    } else {
+                        e.offset = newStart;
+                        e.length = newEnd - newStart;
+                    }
                 }
-                int s = Math.max(0, Math.min(origLen, e.offset));
-                int end = Math.max(s, Math.min(origLen, e.offset + e.length));
-                int newStart = Math.max(0, Math.min(newLen, res.offsetMap[s]));
-                int newEnd = Math.max(newStart, Math.min(newLen, res.offsetMap[end]));
-                e.offset = newStart;
-                e.length = newEnd - newStart;
             }
+            return res.text;
+        } catch (Throwable ignored) {
+            return text;
         }
-        return res.text;
     }
 
-    private static CharSequence normalizeSpannable(Spannable src) {
+    private static int clampToCodePointBoundary(String s, int index) {
+        if (index <= 0) {
+            return 0;
+        }
+        if (index >= s.length()) {
+            return s.length();
+        }
+        if (Character.isLowSurrogate(s.charAt(index)) && Character.isHighSurrogate(s.charAt(index - 1))) {
+            return index - 1;
+        }
+        return index;
+    }
+
+    private static CharSequence normalizeSpannable(Spannable src, boolean aggressiveLookalike) {
         String raw = src.toString();
-        MappedResult res = normalizeWithMap(raw);
-        if (res.text.equals(raw)) {
+        MappedResult res = normalizeWithMap(raw, aggressiveLookalike);
+        if (res.text == null || res.text.equals(raw)) {
             return src;
         }
         SpannableStringBuilder out = new SpannableStringBuilder(res.text);
         Object[] spans = src.getSpans(0, src.length(), Object.class);
         int origLen = raw.length();
         int newLen = res.text.length();
+        int mapLen = res.offsetMap.length;
         for (Object span : spans) {
-            int s = Math.max(0, Math.min(origLen, src.getSpanStart(span)));
-            int e = Math.max(s, Math.min(origLen, src.getSpanEnd(span)));
-            int ns = Math.max(0, Math.min(newLen, res.offsetMap[s]));
-            int ne = Math.max(ns, Math.min(newLen, res.offsetMap[e]));
-            if (ns < ne || src.getSpanStart(span) == src.getSpanEnd(span)) {
-                out.setSpan(span, ns, ne, src.getSpanFlags(span));
+            if (span == null) {
+                continue;
+            }
+            try {
+                int rawStart = src.getSpanStart(span);
+                int rawEnd = src.getSpanEnd(span);
+                if (rawStart < 0 || rawEnd < 0) {
+                    continue;
+                }
+                int s = Math.max(0, Math.min(origLen, rawStart));
+                int e = Math.max(s, Math.min(origLen, rawEnd));
+                int si = Math.max(0, Math.min(mapLen - 1, s));
+                int ei = Math.max(si, Math.min(mapLen - 1, e));
+                int ns = clampToCodePointBoundary(res.text, Math.max(0, Math.min(newLen, res.offsetMap[si])));
+                int ne = clampToCodePointBoundary(res.text, Math.max(ns, Math.min(newLen, res.offsetMap[ei])));
+                if (ne < ns) {
+                    ne = ns;
+                }
+                if (ns < ne || rawStart == rawEnd) {
+                    out.setSpan(span, ns, ne, src.getSpanFlags(span));
+                }
+            } catch (Throwable ignored) {
             }
         }
         return out;
     }
 
     public static MappedResult normalizeWithMap(String input) {
+        return normalizeWithMap(input, false);
+    }
+
+    public static MappedResult normalizeWithMap(String input, boolean aggressiveLookalike) {
         if (input == null || input.isEmpty()) {
             return new MappedResult(input, new int[]{0});
         }
@@ -212,7 +335,8 @@ public final class PlainFontsNormalizer {
         int len = input.length();
         for (int i = 0; i < len; ) {
             int cp = input.codePointAt(i);
-            if (isDecorativeCodePoint(cp) || isZalgoMark(cp) || SMALL_CAPS_MAP.containsKey(cp)) {
+            if (isDecorativeCodePoint(cp) || isZalgoMark(cp) || SMALL_CAPS_MAP.containsKey(cp)
+                    || (aggressiveLookalike && isAggressiveLookalike(cp))) {
                 hasCandidate = true;
                 break;
             }
@@ -236,7 +360,7 @@ public final class PlainFontsNormalizer {
             while (i < len && Character.isWhitespace(input.codePointAt(i)) == isWs) {
                 i += Character.charCount(input.codePointAt(i));
             }
-            boolean applyLookalikes = !isWs && shouldApplyLookalikesToToken(input, tokenStart, i);
+            boolean applyLookalikes = !isWs && (aggressiveLookalike || shouldApplyLookalikesToToken(input, tokenStart, i));
             int p = tokenStart;
             int zalgoStreak = 0;
             while (p < i) {
@@ -250,7 +374,7 @@ public final class PlainFontsNormalizer {
                     }
                 } else {
                     zalgoStreak = 0;
-                    String rep = mapCodePoint(cp, applyLookalikes);
+                    String rep = mapCodePoint(cp, applyLookalikes, aggressiveLookalike);
                     out.append(rep);
                 }
                 for (int k = 0; k < cc; k++) {
@@ -263,7 +387,13 @@ public final class PlainFontsNormalizer {
         return new MappedResult(out.toString(), map);
     }
 
-    private static String mapCodePoint(int cp, boolean applyLookalikes) {
+    private static String mapCodePoint(int cp, boolean applyLookalikes, boolean aggressiveLookalike) {
+        if (aggressiveLookalike) {
+            String agg = mapAggressiveLookalike(cp);
+            if (agg != null) {
+                return agg;
+            }
+        }
         Character small = SMALL_CAPS_MAP.get(cp);
         if (small != null) {
             return String.valueOf(small);
@@ -301,6 +431,114 @@ public final class PlainFontsNormalizer {
             return nfkc.isEmpty() ? s : nfkc;
         }
         return new String(Character.toChars(cp));
+    }
+
+    private static boolean isAggressiveLookalike(int cp) {
+        return mapAggressiveLookalike(cp) != null;
+    }
+
+    private static String mapAggressiveLookalike(int cp) {
+        switch (cp) {
+            case 0x5344: return "A";
+            case 0x4E47: return "N";
+            case 0x533A: return "U";
+            case 0x4E3F: return "L";
+            case 0x3116: return "M";
+            case 0x3112: return "T";
+            case 0x311A: return "Y";
+            case 0x3120: return "O";
+            case 0x3122: return "K";
+            case 0x3125: return "Z";
+            case 0x5F61: return "";
+            case 0x30C4: return "t";
+            case 0x30B7: return "s";
+            case 0x30E0: return "L";
+            case 0x30EA: return "y";
+            case 0x30CE: return "n";
+            case 0x30FC: return "-";
+            case 0x05D0: return "N";
+            case 0x0E04: return "n";
+            case 0x0E22: return "u";
+            case 0x0E27: return "c";
+            default: return null;
+        }
+    }
+
+    private static String stripEmojis(String text) {
+        StringBuilder sb = new StringBuilder(text.length());
+        int len = text.length();
+        for (int i = 0; i < len; ) {
+            int cp = text.codePointAt(i);
+            int cc = Character.charCount(cp);
+            if (!isEmojiCodePoint(cp)) {
+                sb.appendCodePoint(cp);
+            }
+            i += cc;
+        }
+        return sb.toString();
+    }
+
+    private static boolean isEmojiCodePoint(int cp) {
+        return (cp >= 0x1F300 && cp <= 0x1FAFF)
+                || (cp >= 0x1F1E6 && cp <= 0x1F1FF)
+                || (cp >= 0x2600 && cp <= 0x27BF)
+                || (cp >= 0xFE00 && cp <= 0xFE0F)
+                || cp == 0x200D
+                || cp == 0x20E3
+                || (cp >= 0xE0020 && cp <= 0xE007F);
+    }
+
+    private static String stripExtraSpacesAndPadding(String text) {
+        StringBuilder sb = new StringBuilder(text.length());
+        boolean lastWasSpace = true;
+        int len = text.length();
+        for (int i = 0; i < len; ) {
+            int cp = text.codePointAt(i);
+            int cc = Character.charCount(cp);
+            if (isInvisiblePadding(cp)) {
+                i += cc;
+                continue;
+            }
+            if (Character.isWhitespace(cp) || cp == 0x00A0 || cp == 0x2000 || cp == 0x2001 || cp == 0x2002
+                    || cp == 0x2003 || cp == 0x2007 || cp == 0x2008 || cp == 0x2009 || cp == 0x200A
+                    || cp == 0x202F || cp == 0x205F || cp == 0x3000) {
+                if (!lastWasSpace) {
+                    sb.append(' ');
+                    lastWasSpace = true;
+                }
+            } else {
+                sb.appendCodePoint(cp);
+                lastWasSpace = false;
+            }
+            i += cc;
+        }
+        int end = sb.length();
+        while (end > 0 && sb.charAt(end - 1) == ' ') {
+            end--;
+        }
+        return sb.substring(0, end);
+    }
+
+    private static boolean isInvisiblePadding(int cp) {
+        return cp == 0x200B || cp == 0x200C || cp == 0x200D || cp == 0x2060 || cp == 0xFEFF
+                || cp == 0x2800 || cp == 0x3164 || cp == 0x115F || cp == 0x1160 || cp == 0xFFA0
+                || cp == 0x00AD || cp == 0x034F || cp == 0x180E || (cp >= 0x2061 && cp <= 0x2064);
+    }
+
+    private static String stripExtraSigns(String text) {
+        StringBuilder sb = new StringBuilder(text.length());
+        int len = text.length();
+        for (int i = 0; i < len; ) {
+            int cp = text.codePointAt(i);
+            int cc = Character.charCount(cp);
+            if (Character.isLetterOrDigit(cp) || Character.isWhitespace(cp)
+                    || cp == '.' || cp == '-' || cp == '\'' || cp == '\u2019' || cp == '_'
+                    || isProtectedRealScript(cp) || Character.getType(cp) == Character.NON_SPACING_MARK) {
+                sb.appendCodePoint(cp);
+            }
+            i += cc;
+        }
+        return sb.toString();
     }
 
     private static boolean hasMixedScriptStylizedTokens(String input) {

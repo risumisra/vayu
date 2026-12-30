@@ -15,8 +15,15 @@ import java.util.List;
 public final class VayuDatabase extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "vayu_history.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 4;
     private static volatile VayuDatabase instance;
+
+    public static final class DecoyMessageRecord {
+        public long id;
+        public long dialogId;
+        public String text;
+        public long timestampMs;
+    }
 
     public static final class SavedMessageRecord {
         public long id;
@@ -184,6 +191,13 @@ public final class VayuDatabase extends SQLiteOpenHelper {
                 "pin_hash TEXT NOT NULL," +
                 "pin_salt TEXT NOT NULL," +
                 "use_biometric INTEGER NOT NULL DEFAULT 1)");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS vayu_decoy_messages (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                "dialog_id INTEGER NOT NULL," +
+                "text TEXT NOT NULL," +
+                "timestamp_ms INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_decoy_dialog ON vayu_decoy_messages(dialog_id, timestamp_ms)");
     }
 
     @Override
@@ -198,6 +212,14 @@ public final class VayuDatabase extends SQLiteOpenHelper {
             db.execSQL("CREATE TABLE IF NOT EXISTS hidden_locked_chats (" +
                     "dialog_id INTEGER PRIMARY KEY," +
                     "hidden_at INTEGER NOT NULL)");
+        }
+        if (oldVersion < 4) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS vayu_decoy_messages (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                    "dialog_id INTEGER NOT NULL," +
+                    "text TEXT NOT NULL," +
+                    "timestamp_ms INTEGER NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_decoy_dialog ON vayu_decoy_messages(dialog_id, timestamp_ms)");
         }
     }
 
@@ -769,12 +791,71 @@ public final class VayuDatabase extends SQLiteOpenHelper {
     }
 
     public void recordMessageEvent(long dialogId, int msgId, boolean outgoing, long timestampMs) {
+        if (dialogId == 0L || timestampMs <= 0L) {
+            return;
+        }
+        if (msgId != 0) {
+            Cursor c = getReadableDatabase().rawQuery(
+                    "SELECT 1 FROM message_events WHERE dialog_id=? AND msg_id=? LIMIT 1",
+                    new String[]{String.valueOf(dialogId), String.valueOf(msgId)});
+            try {
+                if (c.moveToFirst()) {
+                    return;
+                }
+            } finally {
+                c.close();
+            }
+        }
         ContentValues cv = new ContentValues();
         cv.put("dialog_id", dialogId);
         cv.put("msg_id", msgId);
         cv.put("is_outgoing", outgoing ? 1 : 0);
         cv.put("timestamp_ms", timestampMs);
         getWritableDatabase().insert("message_events", null, cv);
+    }
+
+    public void insertDecoyMessage(long dialogId, String text, long timestampMs) {
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+        ContentValues cv = new ContentValues();
+        cv.put("dialog_id", dialogId);
+        cv.put("text", text.trim());
+        cv.put("timestamp_ms", timestampMs);
+        getWritableDatabase().insert("vayu_decoy_messages", null, cv);
+    }
+
+    public List<DecoyMessageRecord> getDecoyMessages(long dialogId) {
+        List<DecoyMessageRecord> list = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id, dialog_id, text, timestamp_ms FROM vayu_decoy_messages WHERE dialog_id=? ORDER BY timestamp_ms ASC",
+                new String[]{String.valueOf(dialogId)});
+        try {
+            while (c.moveToNext()) {
+                DecoyMessageRecord r = new DecoyMessageRecord();
+                r.id = c.getLong(0);
+                r.dialogId = c.getLong(1);
+                r.text = c.getString(2);
+                r.timestampMs = c.getLong(3);
+                list.add(r);
+            }
+        } finally {
+            c.close();
+        }
+        return list;
+    }
+
+    public void clearDecoyMessages(long dialogId) {
+        getWritableDatabase().delete("vayu_decoy_messages", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+    }
+
+    public int getMessageEventCount() {
+        Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM message_events", null);
+        try {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        } finally {
+            c.close();
+        }
     }
 
     public boolean hasIncomingMessageSince(long dialogId, long sinceTimestampMs) {

@@ -99,8 +99,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("About Vayu"))
-        items.add(uButton(PreferenceItem.SOURCE_CODE, "Vayu — Made with love by Barbarik", R.drawable.msg_info, "GitHub", showDivider = false, linkAlias = "sourceCode"))
-        items.add(UItem.asShadow())
+        items.add(uButton(PreferenceItem.SOURCE_CODE, "Vayu", R.drawable.msg_info, "GitHub", showDivider = false, linkAlias = "sourceCode"))
+        items.add(UItem.asShadow(com.barbarik.vayu.config.VayuConfig.ATTRIBUTION_TEXT))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {

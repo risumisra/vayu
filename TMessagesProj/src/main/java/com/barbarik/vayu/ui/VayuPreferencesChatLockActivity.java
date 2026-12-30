@@ -66,15 +66,21 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
     private Adapter adapter;
     private final List<Row> rows = new ArrayList<>();
 
-    private static final int ID_MASK_PREVIEWS = 1;
-    private static final int ID_DECOY_TOGGLE = 2;
-    private static final int ID_DECOY_SET = 3;
-    private static final int ID_DECOY_ACTION = 4;
+    private static final int ID_PIN_MODE = 1;
+    private static final int ID_SET_UNIFIED_PIN = 2;
+    private static final int ID_MASK_PREVIEWS = 3;
+    private static final int ID_DECOY_TOGGLE = 4;
+    private static final int ID_DECOY_SET = 5;
+    private static final int ID_DECOY_ACTION = 6;
+    private static final int ID_DECOY_VISIBLE_COUNT = 7;
+    private static final int ID_KEEP_DECOY_SENT = 8;
+    private static final int ID_SHOW_HIDDEN = 9;
     private static final int ID_LOCKED_BASE = 1000;
     private static final int ID_HIDDEN_BASE = 2000;
 
     private List<Long> lockedIds = new ArrayList<>();
     private List<Long> hiddenIds = new ArrayList<>();
+    private boolean hiddenChatsUnlocked = false;
 
     @Override
     public View createView(Context context) {
@@ -117,7 +123,12 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         lockedIds = db.getLockedChatIds();
         hiddenIds = db.getHiddenLockedChatIds();
 
-        rows.add(new Row(0, TYPE_HEADER, "Privacy", null, false, false));
+        rows.add(new Row(0, TYPE_HEADER, "PIN Mode & Privacy", null, false, false));
+        String modeLabel = VayuConfig.getPinMode() == VayuConfig.PIN_MODE_UNIFIED ? "Unified PIN" : "Per-Chat Separate PIN";
+        rows.add(new Row(ID_PIN_MODE, TYPE_SETTINGS, "PIN Mode", modeLabel, false, true));
+        if (VayuConfig.getPinMode() == VayuConfig.PIN_MODE_UNIFIED) {
+            rows.add(new Row(ID_SET_UNIFIED_PIN, TYPE_SETTINGS, "Unified Real PIN", ChatLockManager.hasUnifiedPin() ? "Configured" : "Not set", false, true));
+        }
         rows.add(new Row(ID_MASK_PREVIEWS, TYPE_CHECK, "Mask Locked Chat Previews", null, VayuConfig.isMaskLockedChatPreviewsEnabled(), false));
         rows.add(new Row(0, TYPE_INFO, "Normal previews remain visible by default so locked chats blend into the list.", null, false, false));
 
@@ -125,8 +136,10 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         rows.add(new Row(ID_DECOY_TOGGLE, TYPE_CHECK, "Enable Decoy PIN", null, VayuConfig.isDecoyPinEnabled(), true));
         rows.add(new Row(ID_DECOY_SET, TYPE_SETTINGS, "Set Decoy PIN", VayuConfig.getDecoyPinHash().isEmpty() ? "Not set" : "Configured", false, true));
         String actionLabel = VayuConfig.getDecoyPinAction() == VayuConfig.DECOY_ACTION_HIDE_CHAT ? "Hide Chat from List" : "Empty Decoy View";
-        rows.add(new Row(ID_DECOY_ACTION, TYPE_SETTINGS, "Decoy PIN Action", actionLabel, false, false));
-        rows.add(new Row(0, TYPE_INFO, "The keypad shows no hints. Cancelling biometrics falls back to the same keypad so either PIN can be entered.", null, false, false));
+        rows.add(new Row(ID_DECOY_ACTION, TYPE_SETTINGS, "Decoy PIN Action", actionLabel, false, true));
+        rows.add(new Row(ID_DECOY_VISIBLE_COUNT, TYPE_SETTINGS, "Visible Recent Messages in Decoy", String.valueOf(VayuConfig.getDecoyVisibleRecentMessages()), false, true));
+        rows.add(new Row(ID_KEEP_DECOY_SENT, TYPE_CHECK, "Keep Decoy-Sent Messages", null, VayuConfig.isKeepDecoySentMessagesEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "The keypad shows no hints. Decoy-sent messages are stored locally in a separate table and never sent to Telegram.", null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "Locked Chats", null, false, false));
         if (lockedIds.isEmpty()) {
@@ -140,7 +153,9 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "Hidden Chats", null, false, false));
-        if (hiddenIds.isEmpty()) {
+        if (!hiddenChatsUnlocked) {
+            rows.add(new Row(ID_SHOW_HIDDEN, TYPE_SETTINGS, "Unlock Hidden Chats", hiddenIds.isEmpty() ? "None" : "Protected", false, false));
+        } else if (hiddenIds.isEmpty()) {
             rows.add(new Row(0, TYPE_SETTINGS, "No hidden chats", "", false, false));
         } else {
             for (int i = 0; i < hiddenIds.size(); i++) {
@@ -148,7 +163,7 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
                 rows.add(new Row(ID_HIDDEN_BASE + i, TYPE_SETTINGS, resolveTitle(did), "Reveal", false, i < hiddenIds.size() - 1));
             }
         }
-        rows.add(new Row(0, TYPE_INFO, "Chats hidden by Decoy PIN stay safe and non-destructive until revealed with your Real PIN.", null, false, false));
+        rows.add(new Row(0, TYPE_INFO, "Hidden chats are excluded from the main list, folders, archive, and search until unlocked with your Real PIN.", null, false, false));
 
         if (adapter != null) {
             adapter.notifyDataSetChanged();
@@ -167,7 +182,11 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
     }
 
     private void handleRowClick(Context context, Row row) {
-        if (row.id == ID_MASK_PREVIEWS) {
+        if (row.id == ID_PIN_MODE) {
+            showPinModeDialog(context);
+        } else if (row.id == ID_SET_UNIFIED_PIN) {
+            VayuChatMenu.showSetUnifiedPinDialog(context, this::rebuildRows);
+        } else if (row.id == ID_MASK_PREVIEWS) {
             VayuConfig.setMaskLockedChatPreviewsEnabled(!VayuConfig.isMaskLockedChatPreviewsEnabled());
             rebuildRows();
         } else if (row.id == ID_DECOY_TOGGLE) {
@@ -188,6 +207,21 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
                         rebuildRows();
                     })
                     .show();
+        } else if (row.id == ID_DECOY_VISIBLE_COUNT) {
+            showVisibleRecentMessagesDialog(context);
+        } else if (row.id == ID_KEEP_DECOY_SENT) {
+            VayuConfig.setKeepDecoySentMessagesEnabled(!VayuConfig.isKeepDecoySentMessagesEnabled());
+            rebuildRows();
+        } else if (row.id == ID_SHOW_HIDDEN) {
+            if (hiddenIds.isEmpty() && lockedIds.isEmpty()) {
+                hiddenChatsUnlocked = true;
+                rebuildRows();
+                return;
+            }
+            ChatLockManager.verifyAnyRealPinOrBiometric(getParentActivity(), () -> {
+                hiddenChatsUnlocked = true;
+                rebuildRows();
+            });
         } else if (row.id >= ID_LOCKED_BASE && row.id < ID_HIDDEN_BASE) {
             int idx = row.id - ID_LOCKED_BASE;
             if (idx >= 0 && idx < lockedIds.size()) {
@@ -202,13 +236,72 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
             int idx = row.id - ID_HIDDEN_BASE;
             if (idx >= 0 && idx < hiddenIds.size()) {
                 long did = hiddenIds.get(idx);
-                ChatLockManager.guardOpenChat(this, did, () -> {
-                    ChatLockManager.revealHiddenChat(currentAccount, did);
-                    Toast.makeText(context, "Chat revealed", Toast.LENGTH_SHORT).show();
-                    rebuildRows();
-                });
+                ChatLockManager.revealHiddenChat(currentAccount, did);
+                Toast.makeText(context, "Chat revealed", Toast.LENGTH_SHORT).show();
+                rebuildRows();
             }
         }
+    }
+
+    private void showPinModeDialog(Context context) {
+        CharSequence[] opts = {"Unified PIN", "Per-Chat Separate PIN"};
+        new AlertDialog.Builder(context)
+                .setTitle("PIN Mode")
+                .setItems(opts, (d, which) -> {
+                    if (which == VayuConfig.getPinMode()) {
+                        return;
+                    }
+                    if (which == VayuConfig.PIN_MODE_UNIFIED) {
+                        if (!lockedIds.isEmpty() || !ChatLockManager.hasUnifiedPin()) {
+                            VayuChatMenu.showSetUnifiedPinDialog(context, () -> {
+                                Toast.makeText(context, "Switched to Unified PIN", Toast.LENGTH_SHORT).show();
+                                rebuildRows();
+                            });
+                        } else {
+                            VayuConfig.setPinMode(VayuConfig.PIN_MODE_UNIFIED);
+                            rebuildRows();
+                        }
+                    } else {
+                        VayuConfig.setPinMode(VayuConfig.PIN_MODE_PER_CHAT);
+                        Toast.makeText(context, "Switched to Per-Chat Separate PIN", Toast.LENGTH_SHORT).show();
+                        rebuildRows();
+                    }
+                })
+                .show();
+    }
+
+    private void showVisibleRecentMessagesDialog(Context context) {
+        CharSequence[] opts = {"0 messages", "1 message", "2 messages", "3 messages", "Custom"};
+        new AlertDialog.Builder(context)
+                .setTitle("Visible Recent Messages in Decoy")
+                .setItems(opts, (d, which) -> {
+                    if (which < 4) {
+                        VayuConfig.setDecoyVisibleRecentMessages(which);
+                        rebuildRows();
+                        return;
+                    }
+                    LinearLayout ll = new LinearLayout(context);
+                    ll.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(8), AndroidUtilities.dp(20), 0);
+                    EditText et = new EditText(context);
+                    et.setInputType(InputType.TYPE_CLASS_NUMBER);
+                    et.setText(String.valueOf(VayuConfig.getDecoyVisibleRecentMessages()));
+                    et.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                    et.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+                    ll.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                    new AlertDialog.Builder(context)
+                            .setTitle("Custom Count (0-20)")
+                            .setView(ll)
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Save", (d2, w2) -> {
+                                try {
+                                    VayuConfig.setDecoyVisibleRecentMessages(Integer.parseInt(et.getText().toString().trim()));
+                                    rebuildRows();
+                                } catch (Exception ignored) {
+                                }
+                            })
+                            .show();
+                })
+                .show();
     }
 
     private void showDecoyPinDialog(Context context) {
@@ -223,26 +316,29 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         et.setHint("Enter decoy PIN (min 4 digits)");
         ll.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        new AlertDialog.Builder(context)
+        AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle("Set Decoy PIN")
                 .setView(ll)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (d, w) -> {
-                    String entered = et.getText().toString().trim();
-                    if (entered.length() < 4) {
-                        Toast.makeText(context, "PIN must be at least 4 digits", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (ChatLockManager.isDecoyPinSameAsAnyReal(entered)) {
-                        Toast.makeText(context, "Decoy PIN cannot equal a Real Chat Lock PIN", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (ChatLockManager.setDecoyPin(entered)) {
-                        Toast.makeText(context, "Decoy PIN saved", Toast.LENGTH_SHORT).show();
-                        rebuildRows();
-                    }
-                })
-                .show();
+                .setPositiveButton("Save", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String entered = et.getText().toString().trim();
+            if (entered.length() < 4) {
+                Toast.makeText(context, "PIN must be at least 4 digits", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (ChatLockManager.isDecoyPinSameAsAnyReal(entered)) {
+                Toast.makeText(context, "Decoy PIN cannot match your Real PIN", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (ChatLockManager.setDecoyPin(entered)) {
+                Toast.makeText(context, "Decoy PIN saved", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                rebuildRows();
+            }
+        });
     }
 
     private final class Adapter extends RecyclerListView.SelectionAdapter {
@@ -260,10 +356,7 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int pos = holder.getAdapterPosition();
-            if (pos < 0 || pos >= rows.size()) {
-                return false;
-            }
-            return rows.get(pos).id != 0;
+            return pos >= 0 && pos < rows.size() && rows.get(pos).id != 0;
         }
 
         @Override

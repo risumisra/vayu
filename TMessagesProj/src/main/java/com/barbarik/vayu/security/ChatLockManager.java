@@ -62,10 +62,59 @@ public final class ChatLockManager {
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload, true);
     }
 
+    public static boolean hasUnifiedPin() {
+        return !VayuConfig.getUnifiedPinHash().isEmpty() && !VayuConfig.getUnifiedPinSalt().isEmpty();
+    }
+
+    public static boolean verifyUnifiedPin(String pin) {
+        if (pin == null || !hasUnifiedPin()) {
+            return false;
+        }
+        return PinHasher.verifyPin(pin.trim(), VayuConfig.getUnifiedPinHash(), VayuConfig.getUnifiedPinSalt());
+    }
+
+    public static boolean setUnifiedPin(String pin) {
+        if (pin == null || pin.trim().length() < 4) {
+            return false;
+        }
+        String trimmed = pin.trim();
+        if (isRealPinSameAsDecoy(trimmed)) {
+            return false;
+        }
+        String salt = PinHasher.generateSalt();
+        String hash = PinHasher.hashPin(trimmed, salt);
+        VayuConfig.setUnifiedPinSalt(salt);
+        VayuConfig.setUnifiedPinHash(hash);
+        return true;
+    }
+
+    public static void convertAllLocksToUnified(String pin) {
+        if (!setUnifiedPin(pin)) {
+            return;
+        }
+        String hash = VayuConfig.getUnifiedPinHash();
+        String salt = VayuConfig.getUnifiedPinSalt();
+        VayuDatabase db = VayuDatabase.getInstance();
+        for (Long id : db.getLockedChatIds()) {
+            ChatLockRecord existing = db.getChatLock(id);
+            boolean bio = existing == null || existing.useBiometric;
+            db.setChatLock(id, hash, salt, bio);
+        }
+        VayuConfig.setPinMode(VayuConfig.PIN_MODE_UNIFIED);
+    }
+
     public static void setLock(long dialogId, String pin, boolean useBiometric) {
         String salt = PinHasher.generateSalt();
         String hash = PinHasher.hashPin(pin, salt);
         VayuDatabase.getInstance().setChatLock(dialogId, hash, salt, useBiometric);
+    }
+
+    public static boolean setLockWithUnifiedPin(long dialogId, boolean useBiometric) {
+        if (!hasUnifiedPin()) {
+            return false;
+        }
+        VayuDatabase.getInstance().setChatLock(dialogId, VayuConfig.getUnifiedPinHash(), VayuConfig.getUnifiedPinSalt(), useBiometric);
+        return true;
     }
 
     public static void removeLock(long dialogId) {
@@ -77,6 +126,9 @@ public final class ChatLockManager {
             return false;
         }
         String candidate = pin.trim();
+        if (verifyUnifiedPin(candidate)) {
+            return true;
+        }
         VayuDatabase db = VayuDatabase.getInstance();
         List<Long> ids = db.getLockedChatIds();
         for (Long id : ids) {
@@ -89,8 +141,27 @@ public final class ChatLockManager {
     }
 
     public static boolean matchesRealLockPin(long dialogId, String pin) {
+        if (pin == null) {
+            return false;
+        }
+        String trimmed = pin.trim();
+        if (VayuConfig.getPinMode() == VayuConfig.PIN_MODE_UNIFIED && hasUnifiedPin()) {
+            return verifyUnifiedPin(trimmed);
+        }
         ChatLockRecord rec = VayuDatabase.getInstance().getChatLock(dialogId);
-        return rec != null && PinHasher.verifyPin(pin, rec.pinHash, rec.pinSalt);
+        return rec != null && PinHasher.verifyPin(trimmed, rec.pinHash, rec.pinSalt);
+    }
+
+    public static boolean isRealPinSameAsDecoy(String pin) {
+        if (pin == null || pin.trim().isEmpty()) {
+            return false;
+        }
+        String hash = VayuConfig.getDecoyPinHash();
+        String salt = VayuConfig.getDecoyPinSalt();
+        if (hash.isEmpty() || salt.isEmpty()) {
+            return false;
+        }
+        return PinHasher.verifyPin(pin.trim(), hash, salt);
     }
 
     public static boolean setDecoyPin(String pin) {
@@ -208,7 +279,7 @@ public final class ChatLockManager {
         ChatPasscodeDialog dialog = new ChatPasscodeDialog(
                 activity,
                 entered -> {
-                    if (PinHasher.verifyPin(entered, lock.pinHash, lock.pinSalt)) {
+                    if (matchesRealLockPin(dialogId, entered)) {
                         return 1;
                     }
                     if (isDecoyMatch(entered)) {
@@ -334,21 +405,32 @@ public final class ChatLockManager {
         }
     }
 
-    public static void revealAllHiddenForCurrentUser(Activity activity, Runnable onDone) {
+    public static void verifyAnyRealPinOrBiometric(Activity activity, Runnable onVerified) {
+        if (activity == null || onVerified == null) {
+            return;
+        }
+        if (VayuConfig.getPinMode() == VayuConfig.PIN_MODE_UNIFIED && hasUnifiedPin()) {
+            ChatLockRecord rec = new ChatLockRecord();
+            rec.dialogId = 0L;
+            rec.pinHash = VayuConfig.getUnifiedPinHash();
+            rec.pinSalt = VayuConfig.getUnifiedPinSalt();
+            rec.useBiometric = true;
+            showSimplePasscodeCheck(activity, rec, onVerified);
+            return;
+        }
         VayuDatabase db = VayuDatabase.getInstance();
         List<Long> locked = db.getLockedChatIds();
         if (locked.isEmpty()) {
-            for (Long id : db.getHiddenLockedChatIds()) {
-                db.setChatHiddenByDecoy(id, false);
-            }
-            NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.dialogsNeedReload, true);
-            if (onDone != null) {
-                onDone.run();
-            }
+            onVerified.run();
             return;
         }
         ChatLockRecord sample = db.getChatLock(locked.get(0));
-        verifyAnyRealPin(activity, sample, () -> {
+        showSimplePasscodeCheck(activity, sample, onVerified);
+    }
+
+    public static void revealAllHiddenForCurrentUser(Activity activity, Runnable onDone) {
+        verifyAnyRealPinOrBiometric(activity, () -> {
+            VayuDatabase db = VayuDatabase.getInstance();
             for (Long id : db.getHiddenLockedChatIds()) {
                 db.setChatHiddenByDecoy(id, false);
             }

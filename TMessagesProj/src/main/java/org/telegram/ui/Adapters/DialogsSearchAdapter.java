@@ -285,7 +285,97 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         }
     }
 
+    private static long vayuDialogIdOf(Object obj) {
+        if (obj instanceof TLRPC.User) {
+            return ((TLRPC.User) obj).id;
+        }
+        if (obj instanceof TLRPC.Chat) {
+            return -((TLRPC.Chat) obj).id;
+        }
+        if (obj instanceof TLRPC.Dialog) {
+            return ((TLRPC.Dialog) obj).id;
+        }
+        if (obj instanceof MessageObject) {
+            return ((MessageObject) obj).getDialogId();
+        }
+        if (obj instanceof RecentSearchObject) {
+            return ((RecentSearchObject) obj).did;
+        }
+        return 0L;
+    }
+
+    private void vayuFilterHiddenSearchResults() {
+        try {
+            if (searchResult != null && !searchResult.isEmpty()) {
+                for (int i = searchResult.size() - 1; i >= 0; i--) {
+                    long did = vayuDialogIdOf(searchResult.get(i));
+                    if (did != 0L && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(did)) {
+                        searchResult.remove(i);
+                        if (searchResultNames != null && i < searchResultNames.size()) {
+                            searchResultNames.remove(i);
+                        }
+                    }
+                }
+            }
+            if (searchResultMessages != null && !searchResultMessages.isEmpty()) {
+                for (int i = searchResultMessages.size() - 1; i >= 0; i--) {
+                    long did = vayuDialogIdOf(searchResultMessages.get(i));
+                    if (did != 0L && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(did)) {
+                        searchResultMessages.remove(i);
+                    }
+                }
+            }
+            if (searchContacts != null && !searchContacts.isEmpty()) {
+                for (int i = searchContacts.size() - 1; i >= 0; i--) {
+                    TLRPC.TL_contact c = searchContacts.get(i);
+                    if (c != null && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(c.user_id)) {
+                        searchContacts.remove(i);
+                    }
+                }
+            }
+            if (filteredRecentSearchObjects != null && !filteredRecentSearchObjects.isEmpty()) {
+                for (int i = filteredRecentSearchObjects.size() - 1; i >= 0; i--) {
+                    RecentSearchObject r = filteredRecentSearchObjects.get(i);
+                    if (r != null && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(r.did)) {
+                        filteredRecentSearchObjects.remove(i);
+                    }
+                }
+            }
+            if (filtered2RecentSearchObjects != null && !filtered2RecentSearchObjects.isEmpty()) {
+                for (int i = filtered2RecentSearchObjects.size() - 1; i >= 0; i--) {
+                    RecentSearchObject r = filtered2RecentSearchObjects.get(i);
+                    if (r != null && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(r.did)) {
+                        filtered2RecentSearchObjects.remove(i);
+                    }
+                }
+            }
+            ArrayList<TLObject> localServer = searchAdapterHelper.getLocalServerSearch();
+            if (localServer != null && !localServer.isEmpty()) {
+                for (int i = localServer.size() - 1; i >= 0; i--) {
+                    long did = vayuDialogIdOf(localServer.get(i));
+                    if (did != 0L && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(did)) {
+                        localServer.remove(i);
+                    }
+                }
+            }
+            ArrayList<TLObject> global = searchAdapterHelper.getGlobalSearch();
+            if (global != null && !global.isEmpty()) {
+                for (int i = global.size() - 1; i >= 0; i--) {
+                    long did = vayuDialogIdOf(global.get(i));
+                    if (did != 0L && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(did)) {
+                        global.remove(i);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private boolean filter(Object obj) {
+        long vayuDid = vayuDialogIdOf(obj);
+        if (vayuDid != 0L && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(vayuDid)) {
+            return false;
+        }
         if (searchesGlobalChannels()) {
             return obj instanceof TLRPC.Chat && ChatObject.isChannelAndNotMegaGroup((TLRPC.Chat) obj);
         }
@@ -653,6 +743,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                 if (foundDuplicate) {
                                     continue;
                                 }
+                            }
+                            if (com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(did)) {
+                                continue;
                             }
                             searchResultMessages.add(msg);
                             long dialog_id = MessageObject.getDialogId(message);
@@ -1414,6 +1507,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     @Override
     public int getItemCount() {
+        vayuFilterHiddenSearchResults();
         if (waitingResponseCount == 3) {
             return 0;
         }

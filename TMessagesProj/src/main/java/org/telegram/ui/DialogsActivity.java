@@ -4219,7 +4219,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         hideActionMode(true);
                     });
                     showDialog(sheet);
-                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {
+                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2 || id == 9905) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
                 }
             }
@@ -9899,16 +9899,60 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     pinDialog(selectedDialog, false, filter, minPinnedNum, count == 1);
                 }
             } else if (action == 9905) {
+                final ArrayList<Long> targetIds = new ArrayList<>(selectedDialogs);
                 hideActionMode(false);
-                if (com.barbarik.vayu.security.ChatLockManager.isLocked(selectedDialog)) {
-                    com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, selectedDialog, () -> {
-                        com.barbarik.vayu.security.ChatLockManager.removeLock(selectedDialog);
-                        if (getParentActivity() != null) {
-                            android.widget.Toast.makeText(getParentActivity(), "Chat unlocked", android.widget.Toast.LENGTH_SHORT).show();
+                if (targetIds.isEmpty()) {
+                    return;
+                }
+                if (targetIds.size() == 1) {
+                    final long did = targetIds.get(0);
+                    if (com.barbarik.vayu.security.ChatLockManager.isLocked(did)) {
+                        com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, did, () -> {
+                            com.barbarik.vayu.security.ChatLockManager.removeLock(did);
+                            if (getParentActivity() != null) {
+                                android.widget.Toast.makeText(getParentActivity(), "Chat unlocked", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                            updateVisibleRows(0);
+                        });
+                    } else if (getParentActivity() != null) {
+                        com.barbarik.vayu.ui.VayuChatMenu.lockChatWithCurrentMode(getParentActivity(), did, () -> updateVisibleRows(0));
+                    }
+                } else {
+                    boolean allLocked = true;
+                    for (Long did : targetIds) {
+                        if (!com.barbarik.vayu.security.ChatLockManager.isLocked(did)) {
+                            allLocked = false;
+                            break;
                         }
-                    });
-                } else if (getParentActivity() != null) {
-                    com.barbarik.vayu.ui.VayuChatMenu.showSetLockPinDialog(getParentActivity(), selectedDialog);
+                    }
+                    if (allLocked) {
+                        com.barbarik.vayu.security.ChatLockManager.verifyAnyRealPinOrBiometric(getParentActivity(), () -> {
+                            for (Long did : targetIds) {
+                                com.barbarik.vayu.security.ChatLockManager.removeLock(did);
+                            }
+                            if (getParentActivity() != null) {
+                                android.widget.Toast.makeText(getParentActivity(), targetIds.size() + " chats unlocked", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                            updateVisibleRows(0);
+                        });
+                    } else if (getParentActivity() != null) {
+                        if (com.barbarik.vayu.config.VayuConfig.getPinMode() == com.barbarik.vayu.config.VayuConfig.PIN_MODE_UNIFIED
+                                && com.barbarik.vayu.security.ChatLockManager.hasUnifiedPin()) {
+                            for (Long did : targetIds) {
+                                com.barbarik.vayu.security.ChatLockManager.setLockWithUnifiedPin(did, true);
+                            }
+                            android.widget.Toast.makeText(getParentActivity(), targetIds.size() + " chats locked", android.widget.Toast.LENGTH_SHORT).show();
+                            updateVisibleRows(0);
+                        } else {
+                            com.barbarik.vayu.ui.VayuChatMenu.showSetUnifiedPinDialog(getParentActivity(), () -> {
+                                for (Long did : targetIds) {
+                                    com.barbarik.vayu.security.ChatLockManager.setLockWithUnifiedPin(did, true);
+                                }
+                                android.widget.Toast.makeText(getParentActivity(), targetIds.size() + " chats locked", android.widget.Toast.LENGTH_SHORT).show();
+                                updateVisibleRows(0);
+                            });
+                        }
+                    }
                 }
                 return;
             } else if (action == read) {
@@ -14034,40 +14078,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             isCurrentThemeDark = Theme.isCurrentThemeDark();
         }
+        String currentModeLabel = com.barbarik.vayu.theme.VayuThemes.getThemeModeLabel(
+                isCurrentThemeDark ? com.barbarik.vayu.config.VayuConfig.getThemeMode() : com.barbarik.vayu.config.VayuConfig.THEME_MODE_LIGHT);
         io.add(isCurrentThemeDark ? R.drawable.menu_day_mode_24 : R.drawable.menu_night_mode_24,
-                getString(isCurrentThemeDark ? R.string.SwitchThemeToDay : R.string.SwitchThemeToNight), () -> {
-            if (switchingTheme) {
+                "Theme: " + currentModeLabel, () -> {
+            if (getParentActivity() == null) {
                 return;
             }
-            switchingTheme = true;
-            SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-            String dayThemeName = preferences.getString("lastDayTheme", "Blue");
-            if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
-                dayThemeName = "Blue";
-            }
-            String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
-            if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
-                nightThemeName = "Dark Blue";
-            }
-            Theme.ThemeInfo themeInfo = Theme.getActiveTheme();
-            if (dayThemeName.equals(nightThemeName)) {
-                if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night")) {
-                    dayThemeName = "Blue";
-                } else {
-                    nightThemeName = "Dark Blue";
-                }
-            }
-
-            boolean toDark;
-            if (toDark = dayThemeName.equals(themeInfo.getKey())) {
-                themeInfo = Theme.getTheme(nightThemeName);
-            } else {
-                themeInfo = Theme.getTheme(dayThemeName);
-            }
-            switchTheme(themeInfo, toDark);
-            Theme.turnOffAutoNight(BulletinFactory.of(this), () -> {
-                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
-            });
+            CharSequence[] options = {"Light", "Dark", "Pure Black"};
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle("Theme Mode")
+                    .setItems(options, (d, which) -> {
+                        com.barbarik.vayu.theme.VayuThemes.applyThemeMode(which);
+                        Theme.turnOffAutoNight(BulletinFactory.of(this), () -> presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT)));
+                    })
+                    .show();
         });
         io.addGap();
         MainMenuHelper.addConfiguredItemOptions(io, mainMenuContext);

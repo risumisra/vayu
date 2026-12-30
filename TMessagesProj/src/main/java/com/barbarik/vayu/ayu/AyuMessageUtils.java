@@ -259,8 +259,13 @@ public final class AyuMessageUtils {
         MessagesController mc = MessagesController.getInstance(account);
         msg.dialog_id = r.dialogId;
         msg.grouped_id = r.groupedId;
-        msg.peer_id = mc.getPeer(r.peerId);
-        msg.from_id = mc.getPeer(r.fromId);
+        long safePeerId = r.peerId != 0 ? r.peerId : r.dialogId;
+        msg.peer_id = safePeerId != 0 ? mc.getPeer(safePeerId) : new TLRPC.TL_peerUser();
+        if (r.fromId != 0) {
+            msg.from_id = mc.getPeer(r.fromId);
+        } else if (r.dialogId > 0) {
+            msg.from_id = mc.getPeer(r.dialogId);
+        }
         msg.id = r.messageId;
         msg.realId = r.messageId;
         msg.date = r.date;
@@ -277,6 +282,23 @@ public final class AyuMessageUtils {
         msg.message = r.text == null ? "" : r.text;
         msg.entities = deserializeMultiple(r.textEntities,
                 buf -> TLRPC.MessageEntity.TLdeserialize(buf, buf.readInt32(false), false));
+        if (msg.entities != null && !msg.entities.isEmpty()) {
+            int maxLen = msg.message.length();
+            ArrayList<TLRPC.MessageEntity> safeEntities = new ArrayList<>();
+            for (int i = 0; i < msg.entities.size(); i++) {
+                TLRPC.MessageEntity e = msg.entities.get(i);
+                if (e == null || e.offset < 0 || e.length <= 0 || e.offset >= maxLen) {
+                    continue;
+                }
+                if (e.offset + e.length > maxLen) {
+                    e.length = maxLen - e.offset;
+                }
+                if (e.length > 0) {
+                    safeEntities.add(e);
+                }
+            }
+            msg.entities = safeEntities;
+        }
         if ((r.flags & 4) != 0) {
             TLRPC.TL_messageFwdHeader fwd = new TLRPC.TL_messageFwdHeader();
             fwd.flags = r.fwdFlags;
@@ -286,16 +308,22 @@ public final class AyuMessageUtils {
             fwd.post_author = r.fwdPostAuthor;
             msg.fwd_from = fwd;
         }
-        if ((r.flags & 8) != 0) {
+        if ((r.flags & 8) != 0 && r.replyMessageId != 0) {
             TLRPC.TL_messageReplyHeader reply = new TLRPC.TL_messageReplyHeader();
             reply.flags = r.replyFlags;
             reply.reply_to_msg_id = r.replyMessageId;
-            reply.reply_to_peer_id = mc.getPeer(r.replyPeerId);
+            if (r.replyPeerId != 0) {
+                reply.reply_to_peer_id = mc.getPeer(r.replyPeerId);
+            }
             reply.reply_to_top_id = r.replyTopId;
             reply.forum_topic = r.replyForumTopic;
             msg.reply_to = reply;
         }
-        mapMediaBack(r, msg);
+        try {
+            mapMediaBack(r, msg);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
         if (r.reactions != null && !r.reactions.isEmpty()) {
             TLRPC.TL_messageReactions mr = new TLRPC.TL_messageReactions();
             int order = 0;

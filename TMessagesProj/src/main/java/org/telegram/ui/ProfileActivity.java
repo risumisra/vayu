@@ -2801,7 +2801,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             flagSecure = null;
         }
         if (layout != null && layout.getParentActivity() != null) {
-            flagSecure = new FlagSecureReason(layout.getParentActivity().getWindow(), () -> currentEncryptedChat != null || isPeerNoForwards());
+            flagSecure = new FlagSecureReason(layout.getParentActivity().getWindow(), () -> {
+                if (currentEncryptedChat != null) {
+                    return !com.barbarik.vayu.config.VayuConfig.isAllowSecretScreenshotsEnabled();
+                }
+                if (getMessagesController().isRawPeerNoForwards(dialogId != 0 ? dialogId : (userId != 0 ? userId : -chatId))) {
+                    return !com.barbarik.vayu.config.VayuConfig.isAllowProtectedScreenshotsEnabled();
+                }
+                return false;
+            });
         }
     }
 

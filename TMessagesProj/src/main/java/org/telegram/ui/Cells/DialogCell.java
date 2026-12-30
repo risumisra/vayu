@@ -2577,7 +2577,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 channelShouldUseLineWidth = nameStringFinal.length() == TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END).length();
             }
             nameIsEllipsized = Theme.dialogs_namePaint[paintIndex].measureText(nameStringFinal.toString()) > ellipsizeWidth;
-            nameStringFinal = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeName(nameStringFinal);
+            boolean vayuIsChannel = chat != null && ChatObject.isChannelAndNotMegaGroup(chat);
+            nameStringFinal = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeName(nameStringFinal, vayuIsChannel);
             if (currentDialogId != 0 && com.barbarik.vayu.config.VayuConfig.isSaveDeletedMessagesEnabled() && com.barbarik.vayu.data.VayuDatabase.getInstance().isDialogPreserved(currentDialogId)) {
                 nameStringFinal = nameStringFinal + " [" + com.barbarik.vayu.config.VayuConfig.getDeletedBadgeLabel() + "]";
             }
@@ -2983,7 +2984,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (currentDialogId != 0 && com.barbarik.vayu.config.VayuConfig.isMaskLockedChatPreviewsEnabled() && com.barbarik.vayu.security.ChatLockManager.isLocked(currentDialogId)) {
                 messageStringFinal = "Locked chat";
             } else {
-                messageStringFinal = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeMessage(messageStringFinal);
+                boolean vayuMsgIsChannel = chat != null && ChatObject.isChannelAndNotMegaGroup(chat);
+                messageStringFinal = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeMessage(messageStringFinal, vayuMsgIsChannel);
             }
             Layout.Alignment align = isForum && LocaleController.isRTL ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
             if ((useForceThreeLines || SharedConfig.useThreeLinesLayout) && !hasTags()) {

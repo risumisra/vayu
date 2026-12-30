@@ -9146,7 +9146,15 @@ public class ChatActivity extends BaseFragment implements
         });
         chatScrollHelper.setAnimationCallback(chatScrollHelperCallback);
 
-        flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () -> currentEncryptedChat != null || isPeerNoForwards());
+        flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () -> {
+            if (currentEncryptedChat != null) {
+                return !com.barbarik.vayu.config.VayuConfig.isAllowSecretScreenshotsEnabled();
+            }
+            if (getMessagesController().isRawPeerNoForwards(getDialogId())) {
+                return !com.barbarik.vayu.config.VayuConfig.isAllowProtectedScreenshotsEnabled();
+            }
+            return false;
+        });
 
         if (oldMessage != null) {
             chatActivityEnterView.setFieldText(oldMessage);
@@ -13271,10 +13279,16 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean canSaveSelectedMessage(MessageObject messageObject) {
+        if (com.barbarik.vayu.config.VayuConfig.isAllowProtectedCopyAndSaveEnabled()) {
+            return !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
+        }
         return !isPeerNoForwards() && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards) && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
     }
 
     private boolean hasSelectedNoforwardsMessage() {
+        if (com.barbarik.vayu.config.VayuConfig.isAllowProtectedForwardEnabled()) {
+            return false;
+        }
         try {
             for (SparseArrayWithTouch<MessageObject> selectedMessagesId : selectedMessagesIds) {
                 for (int j = 0; j < selectedMessagesId.size(); ++j) {
@@ -13408,7 +13422,8 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void openForward(boolean fromActionBar) {
-        if (isPeerNoForwards() || hasSelectedNoforwardsMessage()) {
+        boolean vayuAllowCleanCopy = com.barbarik.vayu.config.VayuConfig.isAllowProtectedForwardEnabled();
+        if (!vayuAllowCleanCopy && (isPeerNoForwards() || hasSelectedNoforwardsMessage())) {
             // We should update text if user changed locale without re-opening chat activity
             String str;
             if (isPeerNoForwards()) {
@@ -15800,6 +15815,50 @@ public class ChatActivity extends BaseFragment implements
             waitingForSendingMessageLoad = true;
             if (chatAdapter != null) {
                 chatAdapter.checkRemoveBotForumRowsStartThreadRow(true);
+            }
+        }
+        if (com.barbarik.vayu.config.VayuConfig.isAllowProtectedForwardEnabled()) {
+            boolean hasProtectedSource = false;
+            for (int i = 0; i < arrayList.size(); i++) {
+                MessageObject m = arrayList.get(i);
+                if (m != null && (getMessagesController().isRawPeerNoForwards(m.getDialogId()) || (m.messageOwner != null && m.messageOwner.noforwards))) {
+                    hasProtectedSource = true;
+                    break;
+                }
+            }
+            if (hasProtectedSource) {
+                int sent = 0;
+                for (int i = 0; i < arrayList.size(); i++) {
+                    MessageObject m = arrayList.get(i);
+                    if (m == null || m.messageOwner == null) {
+                        continue;
+                    }
+                    java.io.File mediaFile = org.telegram.messenger.FileLoader.getInstance(currentAccount).getPathToMessage(m.messageOwner);
+                    String captionText = hideCaption ? "" : (m.messageOwner.message != null ? m.messageOwner.message : "");
+                    java.util.ArrayList<TLRPC.MessageEntity> ents = hideCaption ? null : m.messageOwner.entities;
+                    if (mediaFile != null && mediaFile.exists() && m.messageOwner.media != null && !(m.messageOwner.media instanceof TLRPC.TL_messageMediaEmpty)) {
+                        String path = mediaFile.getAbsolutePath();
+                        if (m.isPhoto()) {
+                            SendMessagesHelper.prepareSendingPhoto(getAccountInstance(), path, null, id, null, getThreadMessage(), null, captionText, ents, null, null, 0, null, notify, scheduleDate, 0, null);
+                            sent++;
+                        } else {
+                            SendMessagesHelper.prepareSendingDocument(getAccountInstance(), path, path, null, captionText, m.getMimeType(), id, null, getThreadMessage(), null, null, null, notify, scheduleDate, null, null, false);
+                            sent++;
+                        }
+                    } else if (!android.text.TextUtils.isEmpty(captionText)) {
+                        getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of(captionText, id, null, getThreadMessage(), null, false, ents, null, null, notify, scheduleDate, 0, null, false));
+                        sent++;
+                    }
+                }
+                if (sent > 0) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        waitingForSendingMessageLoad = false;
+                        hideFieldPanel(true);
+                    });
+                } else if (getParentActivity() != null) {
+                    android.widget.Toast.makeText(getParentActivity(), "Download the media first to forward a clean copy", android.widget.Toast.LENGTH_SHORT).show();
+                }
+                return;
             }
         }
         int result = getSendMessagesHelper().sendMessage(arrayList, id, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
