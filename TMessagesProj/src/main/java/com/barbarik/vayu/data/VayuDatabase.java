@@ -584,7 +584,7 @@ public final class VayuDatabase extends SQLiteOpenHelper {
             db.delete("deleted_messages", "date > 0 AND date < ?", new String[]{String.valueOf(cutoffSec)});
             db.delete("edited_messages", "entity_create_date > 0 AND entity_create_date < ?", new String[]{String.valueOf(cutoffSec)});
             db.delete("deleted_dialogs", "deleted_at < ?", new String[]{String.valueOf(cutoffSec * 1000L)});
-            db.delete("deleted_reactions", "deleted_message_row_id NOT IN (SELECT id FROM deleted_messages)");
+            db.delete("deleted_reactions", "deleted_message_row_id NOT IN (SELECT id FROM deleted_messages)", null);
         }
         if (maxMb > 0) {
             long maxBytes = (long) maxMb * 1024L * 1024L;
