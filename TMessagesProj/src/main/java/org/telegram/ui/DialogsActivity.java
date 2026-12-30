@@ -8481,17 +8481,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(mediaActivity);
             } else if (searchString != null) {
                 if (getMessagesController().checkCanOpenChat(args, DialogsActivity.this)) {
+                    final Bundle vayuSearchArgs = args;
+                    final MessageObject vayuSearchMsg = msg;
                     com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, dialogId, () -> {
                         getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
-                        presentFragment(highlightFoundQuote(new ChatActivity(args), msg));
+                        presentFragment(highlightFoundQuote(new ChatActivity(vayuSearchArgs), vayuSearchMsg));
                     });
                 }
             } else {
                 slowedReloadAfterDialogClick = true;
                 if (getMessagesController().checkCanOpenChat(args, DialogsActivity.this)) {
+                    final Bundle vayuInitialArgs = args;
+                    final long vayuDid = dialogId;
+                    final long vayuTopicId = topicId;
+                    final MessageObject vayuMsg = msg;
                     final Runnable vayuOpenDialog = () -> {
-                    final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
-                    final TLRPC.Dialog dialog = getMessagesController().getDialog(dialogId);
+                    Bundle openArgs = vayuInitialArgs;
+                    final TLRPC.Chat chat = getMessagesController().getChat(-vayuDid);
+                    final TLRPC.Dialog dialog = getMessagesController().getDialog(vayuDid);
                     final boolean isChannel = ChatObject.isChannelAndNotMegaGroup(chat);
                     boolean needOpenChatActivity = dialog != null && dialog.view_forum_as_messages;
 
@@ -8507,40 +8514,39 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             R.string.CommunityHiddenChannelUnavailable :
                             R.string.CommunityHiddenGroupUnavailable
                         )).show();
-                    } else if (chat != null && (chat.monoforum || chat.forum) && topicId == 0) {
+                    } else if (chat != null && (chat.monoforum || chat.forum) && vayuTopicId == 0) {
                         if (chat.monoforum) {
-                            args.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
-                            args.putBoolean("isSubscriberSuggestions", !ChatObject.canManageMonoForum(currentAccount, chat));
+                            openArgs.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
+                            openArgs.putBoolean("isSubscriberSuggestions", !ChatObject.canManageMonoForum(currentAccount, chat));
 
-                            ChatActivity activity = new ChatActivity(args);
-//                            ForumUtilities.applyTopic(activity, MessagesStorage.TopicKey.of(-chat.id, getMessagesController().getForumLastTopicId(chat.id)));
-                            presentFragment(highlightFoundQuote(activity, msg));
+                            ChatActivity activity = new ChatActivity(openArgs);
+                            presentFragment(highlightFoundQuote(activity, vayuMsg));
                         } else if (ChatObject.areTabsEnabled(chat)) {
-                            ChatActivity activity = new ChatActivity(args);
+                            ChatActivity activity = new ChatActivity(openArgs);
                             ForumUtilities.applyTopic(activity, MessagesStorage.TopicKey.of(-chat.id, getMessagesController().getForumLastTopicId(chat.id)));
                             presentFragment(activity);
                         } else if (!LiteMode.isEnabled(LiteMode.FLAG_CHAT_FORUM_TWOCOLUMN) || TMP_DISABLE_TOPICS_TWO_COLUMNS || communityId != 0) {
                             if (needOpenChatActivity) {
-                                presentFragment(highlightFoundQuote(new ChatActivity(args), msg));
+                                presentFragment(highlightFoundQuote(new ChatActivity(openArgs), vayuMsg));
                             } else {
-                                presentFragment(new TopicsFragment(args));
+                                presentFragment(new TopicsFragment(openArgs));
                             }
                         } else {
                             if (!canOpenInRightSlidingView) {
                                 if (needOpenChatActivity) {
-                                    presentFragment(highlightFoundQuote(new ChatActivity(args), msg));
+                                    presentFragment(highlightFoundQuote(new ChatActivity(openArgs), vayuMsg));
                                 } else {
-                                    presentFragment(new TopicsFragment(args));
+                                    presentFragment(new TopicsFragment(openArgs));
                                 }
                             } else if (!searching) {
                                 if (needOpenChatActivity) {
-                                    presentFragment(highlightFoundQuote(new ChatActivity(args), msg));
+                                    presentFragment(highlightFoundQuote(new ChatActivity(openArgs), vayuMsg));
                                 } else {
-                                    if (rightSlidingDialogContainer.currentFragment != null && ((TopicsFragment) rightSlidingDialogContainer.currentFragment).getDialogId() == dialogId) {
+                                    if (rightSlidingDialogContainer.currentFragment != null && ((TopicsFragment) rightSlidingDialogContainer.currentFragment).getDialogId() == vayuDid) {
                                         rightSlidingDialogContainer.finishPreview();
                                     } else {
                                         viewPages[0].listView.prepareSelectorForAnimation();
-                                        TopicsFragment topicsFragment = new TopicsFragment(args) {
+                                        TopicsFragment topicsFragment = new TopicsFragment(openArgs) {
                                             @Override
                                             public boolean isRightFragment() {
                                                 return true;
@@ -8556,16 +8562,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             }
                         }
                     } else if (ChatObject.isCommunity(chat)) {
-                        args = new Bundle();
-                        args.putLong("community_id", chat.id);
-                        DialogsActivity dialogsActivity = new DialogsActivity(args);
+                        openArgs = new Bundle();
+                        openArgs.putLong("community_id", chat.id);
+                        DialogsActivity dialogsActivity = new DialogsActivity(openArgs);
                         presentFragment(dialogsActivity);
                     } else {
-                        ChatActivity chatActivity = new ChatActivity(args);
-                        if (topicId != 0) {
-                            ForumUtilities.applyTopic(chatActivity, MessagesStorage.TopicKey.of(dialogId, topicId));
+                        ChatActivity chatActivity = new ChatActivity(openArgs);
+                        if (vayuTopicId != 0) {
+                            ForumUtilities.applyTopic(chatActivity, MessagesStorage.TopicKey.of(vayuDid, vayuTopicId));
                         }
-                        if (adapter instanceof DialogsAdapter && DialogObject.isUserDialog(dialogId) && (getMessagesController().dialogs_dict.get(dialogId) == null)) {
+                        if (adapter instanceof DialogsAdapter && DialogObject.isUserDialog(vayuDid) && (getMessagesController().dialogs_dict.get(vayuDid) == null)) {
                             TLRPC.Document sticker = getMediaDataController().getGreetingsSticker();
                             if (sticker != null) {
                                 chatActivity.setPreloadedSticker(sticker, true);
@@ -8576,10 +8582,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 rightSlidingDialogContainer.finishPreview();
                             }
                         }
-                        presentFragment(highlightFoundQuote(chatActivity, msg));
+                        presentFragment(highlightFoundQuote(chatActivity, vayuMsg));
                     }
                     };
-                    com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, dialogId, vayuOpenDialog);
+                    com.barbarik.vayu.security.ChatLockManager.guardOpenChat(DialogsActivity.this, vayuDid, vayuOpenDialog);
                 }
             }
         }
