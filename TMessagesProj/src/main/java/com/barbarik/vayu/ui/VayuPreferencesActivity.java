@@ -27,6 +27,9 @@ import com.barbarik.vayu.security.ChatLockManager;
 import com.barbarik.vayu.theme.VayuThemes;
 import com.barbarik.vayu.updater.VayuUpdater;
 import com.exteragram.messenger.appicons.ui.AppIconsActivity;
+import com.exteragram.messenger.plugins.PluginsController;
+import com.exteragram.messenger.plugins.ui.PluginsActivity;
+import org.telegram.messenger.browser.Browser;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
@@ -44,7 +47,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
     @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setTitle("Privacy & Power Preferences");
+        actionBar.setTitle("Vayu Preferences");
         actionBar.setAllowOverlayTitle(true);
         actionBar.setBackgroundColor(VayuThemes.BG_DARK);
         actionBar.setTitleColor(Color.parseColor("#F1F5F9"));
@@ -75,7 +78,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private void rebuild(Context context) {
         contentLayout.removeAllViews();
 
-        addSectionHeader(context, "A. GHOST MODE & READ RECEIPTS");
+        addSectionHeader(context, "GHOST MODE & READ RECEIPTS");
         LinearLayout ghostCard = createCard(context);
         addActionRow(context, ghostCard, R.drawable.msg_seen,
                 "Global Read Receipt Mode",
@@ -83,7 +86,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 () -> showReadModePicker(context));
         addToggleRow(context, ghostCard, R.drawable.msg_secret,
                 "Freeze Last Seen",
-                "Block online status updates permanently",
+                "Stay offline while browsing & go offline instantly after sending",
                 VayuConfig.isFreezeLastSeenEnabled(),
                 checked -> {
                     VayuConfig.setFreezeLastSeenEnabled(checked);
@@ -145,8 +148,13 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 () -> showRegexFiltersDialog(context));
         contentLayout.addView(ghostCard);
 
-        addSectionHeader(context, "B. CHAT LOCK, DECOY PIN & SNOOZE");
+        addSectionHeader(context, "CHAT LOCK, DECOY PIN & SNOOZE");
         LinearLayout lockCard = createCard(context);
+        addToggleRow(context, lockCard, R.drawable.msg_seen,
+                "Mask Locked Chat Previews",
+                "Keep normal previews by default so locked chats blend in",
+                VayuConfig.isMaskLockedChatPreviewsEnabled(),
+                VayuConfig::setMaskLockedChatPreviewsEnabled);
         addToggleRow(context, lockCard, R.drawable.msg_secret,
                 "Decoy PIN",
                 VayuConfig.isDecoyPinEnabled() ? "Opens harmless empty decoy chat" : "Off by default",
@@ -167,7 +175,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 null);
         contentLayout.addView(lockCard);
 
-        addSectionHeader(context, "C. CONFIGURABLE PANIC MODE");
+        addSectionHeader(context, "PANIC MODE");
         LinearLayout panicCard = createCard(context);
         addToggleRow(context, panicCard, R.drawable.msg_photo_settings,
                 "Triple-Tap Top Bar Avatar",
@@ -197,8 +205,13 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 () -> showPanicActionPicker(context));
         contentLayout.addView(panicCard);
 
-        addSectionHeader(context, "D. PRODUCTIVITY & POWER FEATURES");
+        addSectionHeader(context, "PRODUCTIVITY & TOOLS");
         LinearLayout powerCard = createCard(context);
+        addToggleRow(context, powerCard, R.drawable.msg_edit,
+                "Rich Formatting Without Premium",
+                "Convert Markdown lists, headings and tables neatly",
+                VayuConfig.isRichMarkdownFormattingEnabled(),
+                VayuConfig::setRichMarkdownFormattingEnabled);
         addActionRow(context, powerCard, R.drawable.msg_info,
                 "AI Catch Me Up Settings",
                 (VayuConfig.isAiGeminiMode() ? "Gemini" : "OpenAI-compatible") + " · " + (KeystoreSecretStore.getSecret(CatchMeUpClient.SECRET_API_KEY).isEmpty() ? "Key missing" : "Key stored"),
@@ -214,8 +227,14 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 VayuConfig::setMemoryEvictionEnabled);
         contentLayout.addView(powerCard);
 
-        addSectionHeader(context, "APPEARANCE, ICONS & UPDATES");
+        addSectionHeader(context, "APPEARANCE, PLUGINS & UPDATES");
         LinearLayout styleCard = createCard(context);
+        if (PluginsController.isPluginEngineSupported()) {
+            addActionRow(context, styleCard, R.drawable.msg_plugins,
+                    "Plugins",
+                    "Manage Python plugins and extensions",
+                    () -> presentFragment(new PluginsActivity()));
+        }
         addActionRow(context, styleCard, R.drawable.msg_theme,
                 "Theme Accent Preset",
                 VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()),
@@ -227,11 +246,16 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 VayuConfig::setSendFlyAnimationEnabled);
         addActionRow(context, styleCard, R.drawable.msg_media,
                 "Launcher App Icons",
-                "Choose between alternate VAYU icons",
+                "Choose between alternate Vayu icons",
                 () -> presentFragment(new AppIconsActivity()));
+        addToggleRow(context, styleCard, R.drawable.msg_autodelete,
+                "Silent Startup Update Check",
+                "Check GitHub Releases automatically on launch",
+                VayuConfig.isSilentUpdateCheckEnabled(),
+                VayuConfig::setSilentUpdateCheckEnabled);
         addActionRow(context, styleCard, R.drawable.msg_download,
                 "Check for Updates",
-                "Repo: " + VayuConfig.getUpdaterRepoSlug(),
+                "Releases: " + VayuConfig.getUpdaterRepoSlug(),
                 () -> {
                     if (getParentActivity() != null) {
                         VayuUpdater.checkForUpdates(getParentActivity(), true);
@@ -242,6 +266,30 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 VayuConfig.getUpdaterRepoSlug(),
                 () -> showUpdaterRepoDialog(context));
         contentLayout.addView(styleCard);
+
+        addSectionHeader(context, "ABOUT");
+        LinearLayout aboutCard = createCard(context);
+        addActionRow(context, aboutCard, R.drawable.msg_info,
+                "Vayu — Made with love by Barbarik",
+                "Open-source GPLv3 · Zero telemetry",
+                () -> Browser.openUrl(getParentActivity(), VayuConfig.WEBSITE_URL));
+        addActionRow(context, aboutCard, R.drawable.msg_link,
+                "Source Code",
+                VayuConfig.GITHUB_REPO_URL,
+                () -> Browser.openUrl(getParentActivity(), VayuConfig.GITHUB_REPO_URL));
+        if (!VayuConfig.TELEGRAM_CHANNEL_URL.isEmpty()) {
+            addActionRow(context, aboutCard, R.drawable.msg_channel,
+                    "Official Channel",
+                    VayuConfig.TELEGRAM_CHANNEL_URL,
+                    () -> Browser.openUrl(getParentActivity(), VayuConfig.TELEGRAM_CHANNEL_URL));
+        }
+        if (!VayuConfig.SUPPORT_GROUP_URL.isEmpty()) {
+            addActionRow(context, aboutCard, R.drawable.msg_groups,
+                    "Support Group",
+                    VayuConfig.SUPPORT_GROUP_URL,
+                    () -> Browser.openUrl(getParentActivity(), VayuConfig.SUPPORT_GROUP_URL));
+        }
+        contentLayout.addView(aboutCard);
     }
 
     private void addSectionHeader(Context context, String title) {
@@ -364,7 +412,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
     }
 
     private void showAccentPicker(Context context) {
-        CharSequence[] items = {"Purple (#8B5CF6)", "Teal (#14B8A6)", "Slate (#64748B)"};
+        CharSequence[] items = {"Monochrome (Default)", "Teal Dark (#14B8A6)", "Slate Dark (#94A3B8)"};
         new AlertDialog.Builder(context)
                 .setTitle("Accent Preset")
                 .setItems(items, (d, which) -> {

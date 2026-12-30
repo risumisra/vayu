@@ -13,8 +13,8 @@ import java.util.List;
 
 public final class VayuDatabase extends SQLiteOpenHelper {
 
-    private static final String DB_NAME = "vayu_local.db";
-    private static final int DB_VERSION = 1;
+    private static final String DB_NAME = "vayu_history.db";
+    private static final int DB_VERSION = 2;
     private static volatile VayuDatabase instance;
 
     public static final class SavedMessageRecord {
@@ -163,6 +163,11 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE IF NOT EXISTS guarded_chats (" +
                 "dialog_id INTEGER PRIMARY KEY)");
 
+        db.execSQL("CREATE TABLE IF NOT EXISTS deleted_dialogs (" +
+                "dialog_id INTEGER PRIMARY KEY," +
+                "title TEXT," +
+                "deleted_at INTEGER NOT NULL)");
+
         db.execSQL("CREATE TABLE IF NOT EXISTS chat_locks (" +
                 "dialog_id INTEGER PRIMARY KEY," +
                 "pin_hash TEXT NOT NULL," +
@@ -172,6 +177,31 @@ public final class VayuDatabase extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS deleted_dialogs (" +
+                    "dialog_id INTEGER PRIMARY KEY," +
+                    "title TEXT," +
+                    "deleted_at INTEGER NOT NULL)");
+        }
+    }
+
+    public void markDialogPreserved(long dialogId, String title) {
+        ContentValues cv = new ContentValues();
+        cv.put("dialog_id", dialogId);
+        cv.put("title", title == null ? "" : title);
+        cv.put("deleted_at", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("deleted_dialogs", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public boolean isDialogPreserved(long dialogId) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM deleted_dialogs WHERE dialog_id=? LIMIT 1",
+                new String[]{String.valueOf(dialogId)});
+        try {
+            return c.moveToFirst();
+        } finally {
+            c.close();
+        }
     }
 
     private ContentValues toMessageValues(SavedMessageRecord r) {

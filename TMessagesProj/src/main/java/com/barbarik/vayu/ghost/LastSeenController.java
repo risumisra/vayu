@@ -43,6 +43,12 @@ public final class LastSeenController {
         ConnectionsManager.getInstance(account).sendRequest(req, null);
     }
 
+    public static void onOutgoingMessageSent(int account) {
+        if (VayuConfig.isFreezeLastSeenEnabled() && !allowPulseOnline.get()) {
+            forceOffline(account);
+        }
+    }
+
     public static void executePulse(int account) {
         allowPulseOnline.set(true);
         TL_account.updateStatus online = new TL_account.updateStatus();

@@ -172,6 +172,7 @@ public final class ReadReceiptEngine {
         if (mode == VayuConfig.READ_MODE_ON_REPLY) {
             sendManualReadReceipt(account, dialogId);
         }
+        LastSeenController.onOutgoingMessageSent(account);
     }
 
     public static void sendManualReadReceipt(int account, long dialogId) {

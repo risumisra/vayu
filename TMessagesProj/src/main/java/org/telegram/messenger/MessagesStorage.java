@@ -4559,6 +4559,12 @@ public class MessagesStorage extends BaseController {
     }
 
     public void deleteDialog(long did, int messagesOnly) {
+        if (messagesOnly == 0 && com.barbarik.vayu.config.VayuConfig.isSaveDeletedMessagesEnabled()) {
+            try {
+                com.barbarik.vayu.data.VayuDatabase.getInstance().markDialogPreserved(did, "");
+            } catch (Throwable ignored) {
+            }
+        }
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             SQLiteCursor cursor2 = null;
@@ -14825,6 +14831,25 @@ public class MessagesStorage extends BaseController {
     }
 
     private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {
+        if (com.barbarik.vayu.config.VayuConfig.isSaveDeletedMessagesEnabled() && messages != null && !messages.isEmpty()) {
+            try {
+                SQLiteCursor vayuCursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %d AND mid IN(%s)", dialogId, TextUtils.join(",", messages)));
+                try {
+                    while (vayuCursor.next()) {
+                        NativeByteBuffer vayuData = vayuCursor.byteBufferValue(0);
+                        if (vayuData != null) {
+                            TLRPC.Message vayuMsg = TLRPC.Message.TLdeserialize(vayuData, vayuData.readInt32(false), false);
+                            vayuMsg.readAttachPath(vayuData, getUserConfig().clientUserId);
+                            vayuData.reuse();
+                            com.barbarik.vayu.ayu.AyuMessageUtils.saveDeletedMessage(currentAccount, getUserConfig().clientUserId, dialogId, threadMessageId, vayuMsg);
+                        }
+                    }
+                } finally {
+                    vayuCursor.dispose();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {
@@ -15637,6 +15662,25 @@ public class MessagesStorage extends BaseController {
     }
 
     private ArrayList<Long> markMessagesAsDeletedInternal(long channelId, int mid, boolean deleteFiles) {
+        if (com.barbarik.vayu.config.VayuConfig.isSaveDeletedMessagesEnabled() && mid > 0) {
+            try {
+                SQLiteCursor vayuCursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %d AND mid <= %d ORDER BY mid DESC LIMIT 50", -channelId, mid));
+                try {
+                    while (vayuCursor.next()) {
+                        NativeByteBuffer vayuData = vayuCursor.byteBufferValue(0);
+                        if (vayuData != null) {
+                            TLRPC.Message vayuMsg = TLRPC.Message.TLdeserialize(vayuData, vayuData.readInt32(false), false);
+                            vayuMsg.readAttachPath(vayuData, getUserConfig().clientUserId);
+                            vayuData.reuse();
+                            com.barbarik.vayu.ayu.AyuMessageUtils.saveDeletedMessage(currentAccount, getUserConfig().clientUserId, -channelId, 0, vayuMsg);
+                        }
+                    }
+                } finally {
+                    vayuCursor.dispose();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {

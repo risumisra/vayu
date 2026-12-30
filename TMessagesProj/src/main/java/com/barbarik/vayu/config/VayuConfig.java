@@ -15,9 +15,17 @@ public final class VayuConfig {
     public static final int PANIC_ACTION_LOCK = 1;
     public static final int PANIC_ACTION_EXIT = 2;
 
-    public static final int ACCENT_PURPLE = 0;
+    public static final int ACCENT_MONOCHROME = 0;
     public static final int ACCENT_TEAL = 1;
     public static final int ACCENT_SLATE = 2;
+
+    public static final String WEBSITE_URL = "https://vayu.barbarik.dev";
+    public static final String GITHUB_REPO_URL = "https://github.com/risumisra/vayu";
+    public static final String RELEASES_API_URL = "https://api.github.com/repos/risumisra/vayu/releases/latest";
+    public static final String ISSUES_URL = "https://github.com/risumisra/vayu/issues";
+    public static final String LICENSE_URL = "https://github.com/risumisra/vayu/blob/main/LICENSE";
+    public static final String TELEGRAM_CHANNEL_URL = "";
+    public static final String SUPPORT_GROUP_URL = "";
 
     private static final String PREFS_NAME = "vayu_preferences";
     private static SharedPreferences prefs;
@@ -317,11 +325,43 @@ public final class VayuConfig {
     }
 
     public static int getThemeAccentPreset() {
-        return getPrefs().getInt("theme_accent_preset", ACCENT_PURPLE);
+        return getPrefs().getInt("theme_accent_preset", ACCENT_MONOCHROME);
     }
 
     public static void setThemeAccentPreset(int preset) {
         getPrefs().edit().putInt("theme_accent_preset", preset).apply();
+    }
+
+    public static boolean isMaskLockedChatPreviewsEnabled() {
+        return getPrefs().getBoolean("mask_locked_chat_previews", false);
+    }
+
+    public static void setMaskLockedChatPreviewsEnabled(boolean value) {
+        getPrefs().edit().putBoolean("mask_locked_chat_previews", value).apply();
+    }
+
+    public static boolean isRichMarkdownFormattingEnabled() {
+        return getPrefs().getBoolean("rich_markdown_formatting", true);
+    }
+
+    public static void setRichMarkdownFormattingEnabled(boolean value) {
+        getPrefs().edit().putBoolean("rich_markdown_formatting", value).apply();
+    }
+
+    public static boolean isSilentUpdateCheckEnabled() {
+        return getPrefs().getBoolean("silent_update_check", true);
+    }
+
+    public static void setSilentUpdateCheckEnabled(boolean value) {
+        getPrefs().edit().putBoolean("silent_update_check", value).apply();
+    }
+
+    public static int getAiUnreadThreshold() {
+        return getPrefs().getInt("ai_unread_threshold", 15);
+    }
+
+    public static void setAiUnreadThreshold(int threshold) {
+        getPrefs().edit().putInt("ai_unread_threshold", Math.max(5, Math.min(200, threshold))).apply();
     }
 
     public static boolean isSendFlyAnimationEnabled() {

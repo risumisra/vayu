@@ -90,7 +90,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(UItem.asCustomShadow(headerSettingsCell, 198).setId(PreferenceItem.HEADER_CELL.id))
 
         items.add(UItem.asHeader(getString(R.string.Categories)))
-        items.add(uButton(PreferenceItem.VAYU_PRIVACY_CATEGORY, "Privacy & Power", R.drawable.msg_secret, linkAlias = "vayuPrivacy"))
+        items.add(uButton(PreferenceItem.VAYU_PRIVACY_CATEGORY, "Vayu Preferences", R.drawable.msg_secret, linkAlias = "vayuPrivacy"))
         items.add(uButton(PreferenceItem.GENERAL_CATEGORY, getString(R.string.General), R.drawable.msg_media, linkAlias = "general"))
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
@@ -98,20 +98,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(uButton(PreferenceItem.OTHER_CATEGORY, getString(R.string.LocalOther), R.drawable.msg_fave, linkAlias = "other"))
         items.add(UItem.asShadow())
 
-        items.add(UItem.asHeader(getString(R.string.Links)))
-        val community = findCommunity()
-        val linkedPeers = community?.let { messagesController.getChatFull(it.id)?.linked_peers }
-        val chat = community ?: findChannel()
-        val title = chat?.title ?: getString(R.string.exteraAppName)
-        val subtitle = if (linkedPeers.isNullOrEmpty()) "@$CHANNEL_USERNAME · @$FORUM_USERNAME" else formatPluralString("CommunityWithChats", linkedPeers.size)
-        items.add(
-            CommunityCardCell.Factory.of(PreferenceItem.COMMUNITY.id, chat, title, subtitle)
-                .setLinkAlias("community", this)
-                .setLinkAlias("channel", this)
-                .setLinkAlias("chat", this)
-        )
-        items.add(uButton(PreferenceItem.CROWDIN, getString(R.string.Crowdin), R.drawable.msg_translate, "Crowdin", linkAlias = "crowdin"))
-        items.add(uButton(PreferenceItem.SOURCE_CODE, getString(R.string.SourceCode), R.drawable.msg_delete, "GitHub", showDivider = false, linkAlias = "sourceCode"))
+        items.add(UItem.asHeader("About Vayu"))
+        items.add(uButton(PreferenceItem.SOURCE_CODE, "Vayu — Made with love by Barbarik", R.drawable.msg_info, "GitHub", showDivider = false, linkAlias = "sourceCode"))
         items.add(UItem.asShadow())
     }
 
@@ -119,7 +107,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         if (item.id <= 0 || item.id > PreferenceItem.entries.size) return
         val clickedItem = PreferenceItem.entries[item.id - 1]
         when (clickedItem) {
-            PreferenceItem.HEADER_CELL -> if (!BuildVars.PM_BUILD) (parentActivity as? LaunchActivity)?.checkAppUpdate(true)
+            PreferenceItem.HEADER_CELL -> (parentActivity as? LaunchActivity)?.let { com.barbarik.vayu.updater.VayuUpdater.checkForUpdates(it, true) }
             PreferenceItem.VAYU_PRIVACY_CATEGORY -> presentFragment(VayuPreferencesActivity())
             PreferenceItem.GENERAL_CATEGORY -> presentFragment(GeneralPreferencesActivity())
             PreferenceItem.APPEARANCE_CATEGORY -> presentFragment(AppearancePreferencesActivity())
@@ -136,8 +124,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
                     showCommunityOptions(view)
                 }
             }
-            PreferenceItem.CROWDIN -> Browser.openUrl(parentActivity, "https://crowdin.com/project/exteralocales")
-            PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+            PreferenceItem.CROWDIN -> Browser.openUrl(parentActivity, com.barbarik.vayu.config.VayuConfig.WEBSITE_URL)
+            PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, com.barbarik.vayu.config.VayuConfig.GITHUB_REPO_URL)
         }
     }
 
@@ -185,23 +173,6 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         findChat(COMMUNITY_SOURCE_USERNAME)?.linked_community_id?.takeIf { it != 0L }?.let(messagesController::getChat)
 
     private fun requestCommunity() {
-        if (communityRequested) return
-        communityRequested = true
-        if (findChannel() == null) {
-            messagesController.userNameResolver.resolve(CHANNEL_USERNAME) { _ ->
-                if (findChannel() != null) listView.adapter?.update(true)
-            }
-        }
-        val source = findChat(COMMUNITY_SOURCE_USERNAME)
-        if (source != null) {
-            requestCommunity(source)
-            return
-        }
-        messagesController.userNameResolver.resolve(COMMUNITY_SOURCE_USERNAME) { _ ->
-            val resolved = findChat(COMMUNITY_SOURCE_USERNAME) ?: return@resolve
-            requestCommunity(resolved)
-            listView.adapter?.update(true)
-        }
     }
 
     private fun requestCommunity(source: TLRPC.Chat) {

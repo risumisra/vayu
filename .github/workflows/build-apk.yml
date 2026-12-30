@@ -37,6 +37,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Python 3.11 for Chaquopy plugins
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Export Python 3.11 path
+        run: |
+          PY_BIN="$(which python3.11 || which python)"
+          echo "BUILD_PYTHON=$PY_BIN" >> "$GITHUB_ENV"
+          "$PY_BIN" --version
+
       - name: Install Android SDK 36/37, Build-Tools, NDK 29, CMake 4+
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
@@ -112,10 +123,12 @@ jobs:
           SIGNING_KEY_STORE_PASSWORD = ${STORE_PASS_CLEAN}
           EOF
 
-      - name: Build lite arm64-v8a release APK
+      - name: Build full arm64-v8a release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj:assembleLiteArm64Release --no-daemon --stacktrace \
+          ./gradlew :TMessagesProj:assembleFullArm64Release --no-daemon --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx6144M -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8 -XX:+UseParallelGC"
 
       - name: Collect APK and generate SHA-256 checksum
@@ -148,7 +161,7 @@ jobs:
           ### VAYU ${TAG} (arm64-v8a)
 
           - **Package ID:** \`com.barbarik.vayu\` (installs side-by-side with official Telegram)
-          - **Base:** exteraGram ${VERSION_NAME} (Material 3, 120Hz rendering, lite flavor)
+          - **Base:** Vayu ${VERSION_NAME} (Material 3, 120Hz rendering, full flavor with Python plugins)
           - **Highlights:** 3-mode Read Receipt Engine, Freeze & Pulse Last Seen, SQLite anti-delete & anti-edit, Chat Lock + optional Decoy PIN, Snooze Chats, Configurable Panic Mode, AI Catch Me Up, Shadow Notes, Nudge Reminders, Wrong-Chat Guard, Offline Chat Analytics, In-App Updater.
           - **SHA-256:** \`${SHA}\`
           EOF

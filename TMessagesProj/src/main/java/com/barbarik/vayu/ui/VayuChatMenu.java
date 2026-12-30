@@ -62,7 +62,7 @@ public final class VayuChatMenu {
             });
         }
 
-        if (unreadCount > 15 && loadedMessages != null && !loadedMessages.isEmpty()) {
+        if (unreadCount > VayuConfig.getAiUnreadThreshold() && loadedMessages != null && !loadedMessages.isEmpty()) {
             labels.add("Catch Me Up (AI Summary)");
             actions.add(() -> {
                 int take = Math.min(loadedMessages.size(), Math.min(unreadCount, VayuConfig.getAiUnreadFetchLimit()));

@@ -3470,7 +3470,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         };
         if (initialDialogsType == 0 && !isArchive()) {
+        if (false && fragmentSearchField != null) {
             fragmentSearchField.showPillStack();
+        }
         }
         fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));
         fragmentSearchField.setPivotX(0);

@@ -8,12 +8,12 @@ import com.barbarik.vayu.config.VayuConfig;
 
 public final class VayuThemes {
 
-    public static final int BG_DARK = Color.parseColor("#0F172A");
-    public static final int SURFACE_DARK = Color.parseColor("#1E293B");
-    public static final int BORDER_DARK = Color.parseColor("#334155");
-    public static final int ACCENT_PURPLE_COLOR = Color.parseColor("#8B5CF6");
+    public static final int BG_DARK = Color.parseColor("#0A0A0B");
+    public static final int SURFACE_DARK = Color.parseColor("#141416");
+    public static final int BORDER_DARK = Color.parseColor("#27272A");
+    public static final int ACCENT_MONOCHROME_COLOR = Color.parseColor("#F4F4F5");
     public static final int ACCENT_TEAL_COLOR = Color.parseColor("#14B8A6");
-    public static final int ACCENT_SLATE_COLOR = Color.parseColor("#64748B");
+    public static final int ACCENT_SLATE_COLOR = Color.parseColor("#94A3B8");
 
     private VayuThemes() {
     }
@@ -26,17 +26,17 @@ public final class VayuThemes {
         if (preset == VayuConfig.ACCENT_SLATE) {
             return ACCENT_SLATE_COLOR;
         }
-        return ACCENT_PURPLE_COLOR;
+        return ACCENT_MONOCHROME_COLOR;
     }
 
     public static String getAccentLabel(int preset) {
         if (preset == VayuConfig.ACCENT_TEAL) {
-            return "Teal";
+            return "Teal Dark";
         }
         if (preset == VayuConfig.ACCENT_SLATE) {
-            return "Slate";
+            return "Slate Dark";
         }
-        return "Purple";
+        return "Monochrome";
     }
 
     public static void playSendFlyAnimation(View targetView, float startDeltaY) {

@@ -96,6 +96,9 @@ public class WeatherPill extends BasePill implements NotificationCenter.Notifica
 
     @Override
     public void onPillClicked() {
+        if (true) {
+            return;
+        }
         if (PillStackConfig.getUseCurrentLocation() && !showingWeather
                 && (!Weather.isLocationPermissionGranted() || !Weather.isLocationEnabled())) {
             requestLocationAndUpdate();

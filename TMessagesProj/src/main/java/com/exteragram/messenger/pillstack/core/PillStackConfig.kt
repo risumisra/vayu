@@ -30,7 +30,7 @@ val editor: SharedPreferences.Editor = preferences.edit()
 private val sync = Any()
 var configLoaded = false
 
-var useCurrentLocation by BooleanPref(true)
+var useCurrentLocation by BooleanPref(false)
 var customWeatherLocation by NullableStringPref(null)
 var customWeatherAddress by NullableStringPref(null)
 var infiniteScrolling by BooleanPref(true)

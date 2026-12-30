@@ -96,21 +96,10 @@ public class RemoteUtils {
 
     public static void init() {
         initCached();
-        long now = System.currentTimeMillis();
-        long lastSuccess = sharedPreferences.getLong(LAST_FETCH_ATTEMPT_KEY, 0L);
-        if (Math.abs(now - lastSuccess) < CONFIG_REFRESH_INTERVAL) {
-            return;
-        }
-        if (lastFailedFetchTime != 0L && Math.abs(now - lastFailedFetchTime) < CONFIG_RETRY_INTERVAL) {
-            return;
-        }
-        loadConfig();
     }
 
     public static void forceRefresh() {
         initCached();
-        lastFailedFetchTime = 0L;
-        loadConfig();
     }
 
     private static void loadConfig() {
