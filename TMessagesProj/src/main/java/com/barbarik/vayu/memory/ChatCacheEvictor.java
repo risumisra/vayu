@@ -45,8 +45,9 @@ public final class ChatCacheEvictor {
                     it.remove();
                     AndroidUtilities.runOnUIThread(() -> {
                         try {
-                            MessagesController.getInstance(account).dialogMessagesByIds.remove(dialogId);
-                            MessagesController.getInstance(account).dialogs_read_inbox_max.remove(dialogId);
+                            MessagesController mc = MessagesController.getInstance(account);
+                            mc.dialogs_read_inbox_max.remove(dialogId);
+                            mc.dialogs_read_outbox_max.remove(dialogId);
                         } catch (Throwable ignored) {
                         }
                     });
