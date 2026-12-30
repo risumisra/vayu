@@ -90,19 +90,24 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           mkdir -p TMessagesProj/config
-          echo "$SIGNING_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > TMessagesProj/config/exteraGram.jks
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/config/exteraGram.jks
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 -d > TMessagesProj/google-services.json
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/google-services.json
           fi
-          HASH_CLEAN="${TELEGRAM_API_HASH//\"/}"
-          MAPS_CLEAN="${MAPS_V2_API//\"/}"
+          API_ID_CLEAN="$(printf '%s' "$TELEGRAM_API_ID" | tr -cd '0-9')"
+          HASH_CLEAN="$(printf '%s' "$TELEGRAM_API_HASH" | tr -d '"\r\n\t ')"
+          MAPS_CLEAN="$(printf '%s' "$MAPS_V2_API" | tr -d '"\r\n')"
+          KEY_ALIAS_CLEAN="$(printf '%s' "$SIGNING_KEY_ALIAS" | tr -d '\r\n')"
+          STORE_PASS_CLEAN="$(printf '%s' "$SIGNING_KEY_STORE_PASSWORD" | tr -d '\r\n')"
+          KEY_PASS_CLEAN="$(printf '%s' "$SIGNING_KEY_PASSWORD" | tr -d '\r\n')"
+          keytool -list -keystore TMessagesProj/config/exteraGram.jks -storepass "$STORE_PASS_CLEAN" -alias "$KEY_ALIAS_CLEAN" > /dev/null
           cat > API_KEYS <<EOF
-          APP_ID = ${TELEGRAM_API_ID}
+          APP_ID = ${API_ID_CLEAN}
           APP_HASH = "${HASH_CLEAN}"
           MAPS_V2_API = "${MAPS_CLEAN}"
-          SIGNING_KEY_PASSWORD = ${SIGNING_KEY_PASSWORD}
-          SIGNING_KEY_ALIAS = ${SIGNING_KEY_ALIAS}
-          SIGNING_KEY_STORE_PASSWORD = ${SIGNING_KEY_STORE_PASSWORD}
+          SIGNING_KEY_PASSWORD = ${KEY_PASS_CLEAN}
+          SIGNING_KEY_ALIAS = ${KEY_ALIAS_CLEAN}
+          SIGNING_KEY_STORE_PASSWORD = ${STORE_PASS_CLEAN}
           EOF
 
       - name: Build lite arm64-v8a release APK
