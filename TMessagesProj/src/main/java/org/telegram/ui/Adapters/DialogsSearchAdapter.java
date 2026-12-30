@@ -325,14 +325,6 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     }
                 }
             }
-            if (searchContacts != null && !searchContacts.isEmpty()) {
-                for (int i = searchContacts.size() - 1; i >= 0; i--) {
-                    TLRPC.TL_contact c = searchContacts.get(i);
-                    if (c != null && com.barbarik.vayu.security.ChatLockManager.isHiddenByDecoy(c.user_id)) {
-                        searchContacts.remove(i);
-                    }
-                }
-            }
             if (filteredRecentSearchObjects != null && !filteredRecentSearchObjects.isEmpty()) {
                 for (int i = filteredRecentSearchObjects.size() - 1; i >= 0; i--) {
                     RecentSearchObject r = filteredRecentSearchObjects.get(i);

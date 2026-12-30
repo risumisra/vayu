@@ -6783,6 +6783,10 @@ public class MessagesController extends BaseController implements NotificationCe
         return chat.noforwards;
     }
 
+    public boolean isRawChatNoForwards(long chatId) {
+        return isRawChatNoForwards(getChat(chatId));
+    }
+
     public boolean isRawPeerNoForwards(long dialogId) {
         return dialogId > 0 ? isRawUserNoForwards(dialogId) : isRawChatNoForwards(-dialogId);
     }
