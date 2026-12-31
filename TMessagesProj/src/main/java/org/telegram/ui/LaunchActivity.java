@@ -613,6 +613,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         });
         actionBarLayout.setDelegate(this);
+        com.barbarik.vayu.theme.VayuThemes.seedDefaultThemeIfNeeded();
         Theme.loadWallpaper(true);
 
         checkCurrentAccount();

@@ -18,7 +18,6 @@ public final class VayuLegalDialog {
             return;
         }
         String message = "Vayu\n"
-                + "Copyright (c) 2026 Barbarik\n"
                 + "Licensed under GNU GPL v3.0 or later.";
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
         builder.setTitle("Legal & Open Source Licenses");

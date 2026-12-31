@@ -26,10 +26,10 @@ public final class VayuCustomEmojiHelper {
     }
 
     public static long extractDocumentId(String url) {
-        if (TextUtils.isEmpty(url)) {
+        if (TextUtils.isEmpty(url) || !url.startsWith(URL_PREFIX)) {
             return 0L;
         }
-        Matcher m = URL_PATTERN.matcher(url.trim());
+        Matcher m = URL_PATTERN.matcher(url);
         if (!m.matches()) {
             return 0L;
         }
@@ -51,7 +51,7 @@ public final class VayuCustomEmojiHelper {
         }
         for (int i = 0; i < entities.size(); i++) {
             TLRPC.MessageEntity e = entities.get(i);
-            if (e instanceof TLRPC.TL_messageEntityTextUrl && isVayuEmojiUrl(e.url)) {
+            if (e instanceof TLRPC.TL_messageEntityTextUrl && e.url != null && e.url.startsWith(URL_PREFIX) && isVayuEmojiUrl(e.url)) {
                 return true;
             }
         }

@@ -88,23 +88,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
     }
 
     private fun buildFooterWithHeart(context: Context): CharSequence {
-        val text = "Vayu built with \u2665 by Barbarik"
-        val heartIdx = text.indexOf('\u2665')
-        val ssb = android.text.SpannableStringBuilder(text)
-        val raw = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_vayu_heart)?.mutate()
-        if (raw != null && heartIdx >= 0) {
-            val tint = if (org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) 0xFFA1A1AA.toInt() else 0xFF71717A.toInt()
-            raw.setColorFilter(android.graphics.PorterDuffColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN))
-            val size = AndroidUtilities.dp(13f)
-            raw.setBounds(0, 0, size, size)
-            val span = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                android.text.style.ImageSpan(raw, android.text.style.ImageSpan.ALIGN_CENTER)
-            } else {
-                android.text.style.ImageSpan(raw, android.text.style.ImageSpan.ALIGN_BOTTOM)
-            }
-            ssb.setSpan(span, heartIdx, heartIdx + 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        return ssb
+        return "Vayu " + com.barbarik.vayu.config.VayuConfig.DISPLAY_VERSION_NAME
     }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {

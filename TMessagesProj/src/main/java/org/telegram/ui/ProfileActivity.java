@@ -2478,22 +2478,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         navigationBarAnimationColorFrom = arguments.getInt("navBarColor", 0);
 
-        if (isVayuMediaBlocked()) {
-            if (sharedMediaPreloader != null) {
-                sharedMediaPreloader.onDestroy(this);
-                sharedMediaPreloader = null;
-            }
-        } else {
-            if (sharedMediaPreloader != null && sharedMediaPreloader.getTopicId() != topicId) {
-                sharedMediaPreloader.onDestroy(this);
-                sharedMediaPreloader = null;
-            }
-
-            if (sharedMediaPreloader == null) {
-                sharedMediaPreloader = new SharedMediaLayout.SharedMediaPreloader(this);
-            }
-            sharedMediaPreloader.addDelegate(this);
+        if (sharedMediaPreloader != null && sharedMediaPreloader.getTopicId() != topicId) {
+            sharedMediaPreloader.onDestroy(this);
+            sharedMediaPreloader = null;
         }
+
+        if (sharedMediaPreloader == null) {
+            sharedMediaPreloader = new SharedMediaLayout.SharedMediaPreloader(this);
+        }
+        sharedMediaPreloader.setVayuBlocked(isVayuMediaBlocked());
+        sharedMediaPreloader.addDelegate(this);
 
         getNotificationCenter().addWeakObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
@@ -4004,10 +3998,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             initialTab = SharedMediaLayout.TAB_GROUPUSERS;
         }
         createHeaderBar(context);
-        if (isVayuMediaBlocked()) {
-            sharedMediaLayout = null;
-        } else {
-            sharedMediaLayout = new SharedMediaLayout(context, did, sharedMediaPreloader, userInfo != null ? userInfo.common_chats_count : 0, sortedUsers, chatInfo, userInfo, initialTab, initialStoryAlbum, this, this, SharedMediaLayout.VIEW_TYPE_PROFILE_ACTIVITY, resourcesProvider, getBaseSimpleGlass().factory) {
+        sharedMediaLayout = new SharedMediaLayout(context, did, sharedMediaPreloader, isVayuMediaBlocked() ? 0 : (userInfo != null ? userInfo.common_chats_count : 0), isVayuMediaBlocked() ? null : sortedUsers, chatInfo, userInfo, initialTab, initialStoryAlbum, this, this, SharedMediaLayout.VIEW_TYPE_PROFILE_ACTIVITY, resourcesProvider, getBaseSimpleGlass().factory) {
             @Override
             protected int processColor(int color) {
                 return dontApplyPeerColor(color, false);
@@ -4155,7 +4146,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         };
         sharedMediaLayout.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.MATCH_PARENT));
-        }
+        sharedMediaLayout.setVayuBlocked(isVayuMediaBlocked());
 //        sharedMediaLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         if (userId == 0 || imageUpdater == null || myProfile) {
             musicView = new ProfileMusicView(context, resourcesProvider);

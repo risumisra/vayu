@@ -11,12 +11,26 @@ import org.telegram.messenger.ApplicationLoader;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class VayuDatabase extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "vayu_history.db";
     private static final int DB_VERSION = 4;
     private static volatile VayuDatabase instance;
+    private static final ExecutorService DB_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "vayu-db");
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
+    private final ConcurrentHashMap<Long, ChatLockRecord> lockCache = new ConcurrentHashMap<>();
+    private final CopyOnWriteArraySet<Long> hiddenCache = new CopyOnWriteArraySet<>();
+    private final CopyOnWriteArraySet<Long> guardedCache = new CopyOnWriteArraySet<>();
+    private final ConcurrentHashMap<Long, Long> snoozeCache = new ConcurrentHashMap<>();
+    private volatile boolean cachesHydrated = false;
 
     public static final class DecoyMessageRecord {
         public long id;
@@ -117,6 +131,62 @@ public final class VayuDatabase extends SQLiteOpenHelper {
 
     private VayuDatabase(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
+        DB_EXECUTOR.execute(this::ensureCachesHydrated);
+    }
+
+    private void ensureCachesHydrated() {
+        if (cachesHydrated) {
+            return;
+        }
+        synchronized (this) {
+            if (cachesHydrated) {
+                return;
+            }
+            try {
+                SQLiteDatabase db = getReadableDatabase();
+                lockCache.clear();
+                try (Cursor c = db.rawQuery("SELECT dialog_id, pin_hash, pin_salt, use_biometric FROM chat_locks", null)) {
+                    while (c.moveToNext()) {
+                        ChatLockRecord r = new ChatLockRecord();
+                        r.dialogId = c.getLong(0);
+                        r.pinHash = c.getString(1);
+                        r.pinSalt = c.getString(2);
+                        r.useBiometric = c.getInt(3) != 0;
+                        lockCache.put(r.dialogId, r);
+                    }
+                }
+                hiddenCache.clear();
+                try (Cursor c = db.rawQuery("SELECT dialog_id FROM hidden_locked_chats", null)) {
+                    while (c.moveToNext()) {
+                        hiddenCache.add(c.getLong(0));
+                    }
+                }
+                guardedCache.clear();
+                try (Cursor c = db.rawQuery("SELECT dialog_id FROM guarded_chats", null)) {
+                    while (c.moveToNext()) {
+                        guardedCache.add(c.getLong(0));
+                    }
+                }
+                snoozeCache.clear();
+                long now = System.currentTimeMillis();
+                try (Cursor c = db.rawQuery("SELECT dialog_id, wake_timestamp FROM snoozed_chats", null)) {
+                    while (c.moveToNext()) {
+                        long did = c.getLong(0);
+                        long wake = c.getLong(1);
+                        if (wake > now) {
+                            snoozeCache.put(did, wake);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                cachesHydrated = true;
+            }
+        }
+    }
+
+    public void hydrateAsync() {
+        DB_EXECUTOR.execute(this::ensureCachesHydrated);
     }
 
     @Override
@@ -265,39 +335,35 @@ public final class VayuDatabase extends SQLiteOpenHelper {
     }
 
     public void setChatHiddenByDecoy(long dialogId, boolean hidden) {
+        ensureCachesHydrated();
         if (hidden) {
-            ContentValues cv = new ContentValues();
-            cv.put("dialog_id", dialogId);
-            cv.put("hidden_at", System.currentTimeMillis());
-            getWritableDatabase().insertWithOnConflict("hidden_locked_chats", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+            hiddenCache.add(dialogId);
         } else {
-            getWritableDatabase().delete("hidden_locked_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+            hiddenCache.remove(dialogId);
         }
+        final long now = System.currentTimeMillis();
+        DB_EXECUTOR.execute(() -> {
+            if (hidden) {
+                ContentValues cv = new ContentValues();
+                cv.put("dialog_id", dialogId);
+                cv.put("hidden_at", now);
+                getWritableDatabase().insertWithOnConflict("hidden_locked_chats", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+            } else {
+                getWritableDatabase().delete("hidden_locked_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+            }
+        });
     }
 
     public boolean isChatHiddenByDecoy(long dialogId) {
-        Cursor c = getReadableDatabase().rawQuery(
-                "SELECT 1 FROM hidden_locked_chats WHERE dialog_id=? LIMIT 1",
-                new String[]{String.valueOf(dialogId)});
-        try {
-            return c.moveToFirst();
-        } finally {
-            c.close();
+        if (!cachesHydrated) {
+            return false;
         }
+        return hiddenCache.contains(dialogId);
     }
 
     public List<Long> getHiddenLockedChatIds() {
-        List<Long> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery(
-                "SELECT dialog_id FROM hidden_locked_chats ORDER BY hidden_at DESC", null);
-        try {
-            while (c.moveToNext()) {
-                list.add(c.getLong(0));
-            }
-        } finally {
-            c.close();
-        }
-        return list;
+        ensureCachesHydrated();
+        return new ArrayList<>(hiddenCache);
     }
 
     private ContentValues toMessageValues(SavedMessageRecord r) {
@@ -692,34 +758,33 @@ public final class VayuDatabase extends SQLiteOpenHelper {
     }
 
     public void upsertSnooze(long dialogId, long wakeTimestampMs) {
-        ContentValues cv = new ContentValues();
-        cv.put("dialog_id", dialogId);
-        cv.put("wake_timestamp", wakeTimestampMs);
-        getWritableDatabase().insertWithOnConflict("snoozed_chats", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        snoozeCache.put(dialogId, wakeTimestampMs);
+        DB_EXECUTOR.execute(() -> {
+            ContentValues cv = new ContentValues();
+            cv.put("dialog_id", dialogId);
+            cv.put("wake_timestamp", wakeTimestampMs);
+            getWritableDatabase().insertWithOnConflict("snoozed_chats", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        });
     }
 
     public void removeSnooze(long dialogId) {
-        getWritableDatabase().delete("snoozed_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+        snoozeCache.remove(dialogId);
+        DB_EXECUTOR.execute(() -> getWritableDatabase().delete("snoozed_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)}));
     }
 
     public boolean isSnoozed(long dialogId) {
-        long now = System.currentTimeMillis();
-        Cursor c = getReadableDatabase().rawQuery(
-                "SELECT wake_timestamp FROM snoozed_chats WHERE dialog_id=? LIMIT 1",
-                new String[]{String.valueOf(dialogId)});
-        try {
-            if (!c.moveToFirst()) {
-                return false;
-            }
-            long wake = c.getLong(0);
-            if (wake <= now) {
-                removeSnooze(dialogId);
-                return false;
-            }
-            return true;
-        } finally {
-            c.close();
+        if (!cachesHydrated) {
+            return false;
         }
+        Long wake = snoozeCache.get(dialogId);
+        if (wake == null) {
+            return false;
+        }
+        if (wake <= System.currentTimeMillis()) {
+            removeSnooze(dialogId);
+            return false;
+        }
+        return true;
     }
 
     public List<SnoozeRecord> getActiveSnoozes() {
@@ -794,35 +859,37 @@ public final class VayuDatabase extends SQLiteOpenHelper {
         if (dialogId == 0L || timestampMs <= 0L) {
             return;
         }
-        if (msgId != 0) {
-            Cursor c = getReadableDatabase().rawQuery(
-                    "SELECT 1 FROM message_events WHERE dialog_id=? AND msg_id=? LIMIT 1",
-                    new String[]{String.valueOf(dialogId), String.valueOf(msgId)});
-            try {
-                if (c.moveToFirst()) {
-                    return;
+        DB_EXECUTOR.execute(() -> {
+            if (msgId != 0) {
+                try (Cursor c = getReadableDatabase().rawQuery(
+                        "SELECT 1 FROM message_events WHERE dialog_id=? AND msg_id=? LIMIT 1",
+                        new String[]{String.valueOf(dialogId), String.valueOf(msgId)})) {
+                    if (c.moveToFirst()) {
+                        return;
+                    }
                 }
-            } finally {
-                c.close();
             }
-        }
-        ContentValues cv = new ContentValues();
-        cv.put("dialog_id", dialogId);
-        cv.put("msg_id", msgId);
-        cv.put("is_outgoing", outgoing ? 1 : 0);
-        cv.put("timestamp_ms", timestampMs);
-        getWritableDatabase().insert("message_events", null, cv);
+            ContentValues cv = new ContentValues();
+            cv.put("dialog_id", dialogId);
+            cv.put("msg_id", msgId);
+            cv.put("is_outgoing", outgoing ? 1 : 0);
+            cv.put("timestamp_ms", timestampMs);
+            getWritableDatabase().insert("message_events", null, cv);
+        });
     }
 
     public void insertDecoyMessage(long dialogId, String text, long timestampMs) {
         if (text == null || text.trim().isEmpty()) {
             return;
         }
-        ContentValues cv = new ContentValues();
-        cv.put("dialog_id", dialogId);
-        cv.put("text", text.trim());
-        cv.put("timestamp_ms", timestampMs);
-        getWritableDatabase().insert("vayu_decoy_messages", null, cv);
+        final String trimmed = text.trim();
+        DB_EXECUTOR.execute(() -> {
+            ContentValues cv = new ContentValues();
+            cv.put("dialog_id", dialogId);
+            cv.put("text", trimmed);
+            cv.put("timestamp_ms", timestampMs);
+            getWritableDatabase().insert("vayu_decoy_messages", null, cv);
+        });
     }
 
     public List<DecoyMessageRecord> getDecoyMessages(long dialogId) {
@@ -846,7 +913,7 @@ public final class VayuDatabase extends SQLiteOpenHelper {
     }
 
     public void clearDecoyMessages(long dialogId) {
-        getWritableDatabase().delete("vayu_decoy_messages", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+        DB_EXECUTOR.execute(() -> getWritableDatabase().delete("vayu_decoy_messages", "dialog_id=?", new String[]{String.valueOf(dialogId)}));
     }
 
     public int getMessageEventCount() {
@@ -893,91 +960,76 @@ public final class VayuDatabase extends SQLiteOpenHelper {
 
     public void setChatGuarded(long dialogId, boolean guarded) {
         if (guarded) {
-            ContentValues cv = new ContentValues();
-            cv.put("dialog_id", dialogId);
-            getWritableDatabase().insertWithOnConflict("guarded_chats", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            guardedCache.add(dialogId);
         } else {
-            getWritableDatabase().delete("guarded_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+            guardedCache.remove(dialogId);
         }
+        DB_EXECUTOR.execute(() -> {
+            if (guarded) {
+                ContentValues cv = new ContentValues();
+                cv.put("dialog_id", dialogId);
+                getWritableDatabase().insertWithOnConflict("guarded_chats", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            } else {
+                getWritableDatabase().delete("guarded_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+            }
+        });
     }
 
     public boolean isChatGuarded(long dialogId) {
-        Cursor c = getReadableDatabase().rawQuery(
-                "SELECT 1 FROM guarded_chats WHERE dialog_id=? LIMIT 1",
-                new String[]{String.valueOf(dialogId)});
-        try {
-            return c.moveToFirst();
-        } finally {
-            c.close();
+        if (!cachesHydrated) {
+            return false;
         }
+        return guardedCache.contains(dialogId);
     }
 
     public List<Long> getGuardedChatIds() {
-        List<Long> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT dialog_id FROM guarded_chats ORDER BY dialog_id ASC", null);
-        try {
-            while (c.moveToNext()) {
-                list.add(c.getLong(0));
-            }
-        } finally {
-            c.close();
-        }
-        return list;
+        ensureCachesHydrated();
+        return new ArrayList<>(guardedCache);
     }
 
     public void setChatLock(long dialogId, String pinHash, String pinSalt, boolean useBiometric) {
-        ContentValues cv = new ContentValues();
-        cv.put("dialog_id", dialogId);
-        cv.put("pin_hash", pinHash);
-        cv.put("pin_salt", pinSalt);
-        cv.put("use_biometric", useBiometric ? 1 : 0);
-        getWritableDatabase().insertWithOnConflict("chat_locks", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        ChatLockRecord r = new ChatLockRecord();
+        r.dialogId = dialogId;
+        r.pinHash = pinHash;
+        r.pinSalt = pinSalt;
+        r.useBiometric = useBiometric;
+        lockCache.put(dialogId, r);
+        DB_EXECUTOR.execute(() -> {
+            ContentValues cv = new ContentValues();
+            cv.put("dialog_id", dialogId);
+            cv.put("pin_hash", pinHash);
+            cv.put("pin_salt", pinSalt);
+            cv.put("use_biometric", useBiometric ? 1 : 0);
+            getWritableDatabase().insertWithOnConflict("chat_locks", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        });
     }
 
     public void removeChatLock(long dialogId) {
-        SQLiteDatabase db = getWritableDatabase();
-        db.delete("chat_locks", "dialog_id=?", new String[]{String.valueOf(dialogId)});
-        db.delete("hidden_locked_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+        lockCache.remove(dialogId);
+        hiddenCache.remove(dialogId);
+        DB_EXECUTOR.execute(() -> {
+            SQLiteDatabase db = getWritableDatabase();
+            db.delete("chat_locks", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+            db.delete("hidden_locked_chats", "dialog_id=?", new String[]{String.valueOf(dialogId)});
+        });
     }
 
     public ChatLockRecord getChatLock(long dialogId) {
-        Cursor c = getReadableDatabase().rawQuery(
-                "SELECT dialog_id, pin_hash, pin_salt, use_biometric FROM chat_locks WHERE dialog_id=? LIMIT 1",
-                new String[]{String.valueOf(dialogId)});
-        try {
-            if (!c.moveToFirst()) {
-                return null;
-            }
-            ChatLockRecord r = new ChatLockRecord();
-            r.dialogId = c.getLong(0);
-            r.pinHash = c.getString(1);
-            r.pinSalt = c.getString(2);
-            r.useBiometric = c.getInt(3) != 0;
-            return r;
-        } finally {
-            c.close();
+        if (!cachesHydrated) {
+            return null;
         }
+        return lockCache.get(dialogId);
     }
 
     public List<Long> getLockedChatIds() {
-        List<Long> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT dialog_id FROM chat_locks ORDER BY dialog_id ASC", null);
-        try {
-            while (c.moveToNext()) {
-                list.add(c.getLong(0));
-            }
-        } finally {
-            c.close();
-        }
-        return list;
+        ensureCachesHydrated();
+        return new ArrayList<>(lockCache.keySet());
     }
 
     public int getLockedChatCount() {
-        Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM chat_locks", null);
-        try {
-            return c.moveToFirst() ? c.getInt(0) : 0;
-        } finally {
-            c.close();
+        if (!cachesHydrated) {
+            return 0;
         }
+        return lockCache.size();
     }
 }

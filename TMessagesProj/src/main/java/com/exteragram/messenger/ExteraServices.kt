@@ -31,12 +31,24 @@ internal fun startServices() {
     if (!servicesStarted.compareAndSet(false, true)) return
     ApiController.init()
     RemoteUtils.init()
-    PluginsController.getInstance().init(pluginsSafeMode) {
-        PluginsController.getInstance().executeOnAppEvent(PluginsConstants.APP_START)
-        if (!ApplicationLoader.mainInterfacePaused) {
-            PluginsController.getInstance().executeOnAppEvent(PluginsConstants.APP_RESUME)
+    if (shouldStartPluginsEagerly()) {
+        PluginsController.getInstance().init(pluginsSafeMode) {
+            PluginsController.getInstance().executeOnAppEvent(PluginsConstants.APP_START)
+            if (!ApplicationLoader.mainInterfacePaused) {
+                PluginsController.getInstance().executeOnAppEvent(PluginsConstants.APP_RESUME)
+            }
         }
     }
     AdBlockManager.preload()
     IconManager.prefetchCustomPacks()
+}
+
+private fun shouldStartPluginsEagerly(): Boolean {
+    return try {
+        val dir = java.io.File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS)
+        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".plugin", ignoreCase = true) }
+        !files.isNullOrEmpty()
+    } catch (_: Throwable) {
+        false
+    }
 }

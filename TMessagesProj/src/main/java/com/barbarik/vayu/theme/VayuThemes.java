@@ -38,6 +38,7 @@ public final class VayuThemes {
     public static final int PURE_BLACK_BUBBLE_IN = 0xFF121215;
     public static final int PURE_BLACK_BUBBLE_OUT = 0xFF242429;
     public static final int PURE_BLACK_SURFACE_ELEVATED = 0xFF161619;
+    public static final int PURE_BLACK_SERVICE_PILL = 0xFF141418;
     public static final int PURE_BLACK_REPLY_BG = 0xFF1B1B20;
     public static final int PURE_BLACK_REACTION_BG = 0xFF18181B;
     public static final int PURE_BLACK_REACTION_ACTIVE = 0xFF2E2E34;
@@ -53,6 +54,8 @@ public final class VayuThemes {
     public static final int MONO_BLACK = 0xFF000000;
     public static final int MONO_GREY = 0xFF8E8E93;
     public static final int MONO_TRACK_OFF = 0xFF52525B;
+
+    private static final java.util.HashMap<Long, Drawable> CARD_DRAWABLE_CACHE = new java.util.HashMap<>();
 
     private VayuThemes() {
     }
@@ -88,8 +91,51 @@ public final class VayuThemes {
         return "Dark";
     }
 
+    public static void seedDefaultThemeIfNeeded() {
+        if (VayuConfig.isDefaultThemeSeeded()) {
+            return;
+        }
+        try {
+            VayuConfig.setThemeMode(VayuConfig.THEME_MODE_PURE_BLACK);
+            VayuConfig.setThemeAccentPreset(VayuConfig.ACCENT_MONOCHROME);
+            Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
+            Theme.saveAutoNightThemeConfig();
+
+            Theme.ThemeInfo dark = Theme.getTheme("Night");
+            if (dark == null || !dark.isDark()) {
+                dark = Theme.getTheme("Dark Blue");
+            }
+            if (dark != null) {
+                Theme.OverrideWallpaperInfo wp = new Theme.OverrideWallpaperInfo();
+                wp.slug = "c";
+                wp.color = PURE_BLACK_CANVAS;
+                wp.fileName = "";
+                wp.originalFileName = "";
+                wp.isBlurred = false;
+                wp.isMotion = false;
+                wp.intensity = 1f;
+                dark.setOverrideWallpaper(wp);
+
+                SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+                prefs.edit()
+                        .putString("theme", dark.getKey())
+                        .putString("lastDarkTheme", dark.getKey())
+                        .putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE)
+                        .apply();
+                Theme.applyTheme(dark, true, false);
+                Theme.saveCurrentTheme(dark, true, false, false);
+            }
+            Theme.createCommonResources(ApplicationLoader.applicationContext);
+            VayuConfig.setDefaultThemeSeeded(true);
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static void applyThemeMode(int mode) {
         VayuConfig.setThemeMode(mode);
+        VayuConfig.setDefaultThemeSeeded(true);
+        Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
+        Theme.saveAutoNightThemeConfig();
         SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
         if (mode == VayuConfig.THEME_MODE_LIGHT) {
             String dayName = prefs.getString("lastDayTheme", "Blue");
@@ -98,6 +144,12 @@ public final class VayuThemes {
                 day = Theme.getTheme("Blue");
             }
             if (day != null) {
+                prefs.edit()
+                        .putString("theme", day.getKey())
+                        .putString("lastDayTheme", day.getKey())
+                        .putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE)
+                        .apply();
+                Theme.saveCurrentTheme(day, true, false, false);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, day, false, null, -1, false, null, null, null, true);
             }
         } else {
@@ -110,9 +162,27 @@ public final class VayuThemes {
                 }
             }
             if (dark != null) {
+                if (mode == VayuConfig.THEME_MODE_PURE_BLACK) {
+                    Theme.OverrideWallpaperInfo wp = new Theme.OverrideWallpaperInfo();
+                    wp.slug = "c";
+                    wp.color = PURE_BLACK_CANVAS;
+                    wp.fileName = "";
+                    wp.originalFileName = "";
+                    wp.isBlurred = false;
+                    wp.isMotion = false;
+                    wp.intensity = 1f;
+                    dark.setOverrideWallpaper(wp);
+                }
+                prefs.edit()
+                        .putString("theme", dark.getKey())
+                        .putString("lastDarkTheme", dark.getKey())
+                        .putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE)
+                        .apply();
+                Theme.saveCurrentTheme(dark, true, false, false);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, dark, false, null, -1, true, null, null, null, true);
             }
         }
+        CARD_DRAWABLE_CACHE.clear();
         Theme.createCommonResources(ApplicationLoader.applicationContext);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, true, false, false, false);
     }
@@ -122,22 +192,28 @@ public final class VayuThemes {
     }
 
     public static Drawable createSectionCardDrawable(boolean topRounded, boolean bottomRounded) {
-        final float r = AndroidUtilities.dp(16);
-        final int fillColor = isPureBlackActive() ? PURE_BLACK_CARD : Theme.getColor(Theme.key_windowBackgroundWhite);
         final boolean stroke = isPureBlackActive();
+        final int fillColor = stroke ? PURE_BLACK_CARD : Theme.getColor(Theme.key_windowBackgroundWhite);
+        final long key = (((long) fillColor) << 3) | (stroke ? 4L : 0L) | (topRounded ? 2L : 0L) | (bottomRounded ? 1L : 0L);
+        Drawable cached = CARD_DRAWABLE_CACHE.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        final float r = AndroidUtilities.dp(16);
         final float[] radii = new float[]{
                 topRounded ? r : 0f, topRounded ? r : 0f,
                 topRounded ? r : 0f, topRounded ? r : 0f,
                 bottomRounded ? r : 0f, bottomRounded ? r : 0f,
                 bottomRounded ? r : 0f, bottomRounded ? r : 0f
         };
+        Drawable created;
         if (!stroke) {
             GradientDrawable d = new GradientDrawable();
             d.setColor(fillColor);
             d.setCornerRadii(radii);
-            return d;
-        }
-        return new Drawable() {
+            created = d;
+        } else {
+            created = new Drawable() {
             private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Path path = new Path();
@@ -192,6 +268,12 @@ public final class VayuThemes {
                 return PixelFormat.TRANSLUCENT;
             }
         };
+        }
+        if (CARD_DRAWABLE_CACHE.size() > 32) {
+            CARD_DRAWABLE_CACHE.clear();
+        }
+        CARD_DRAWABLE_CACHE.put(key, created);
+        return created;
     }
 
     public static View createProgressiveHeaderScrim(android.content.Context context) {
@@ -319,8 +401,12 @@ public final class VayuThemes {
                     || key == Theme.key_chat_outReplyMediaMessageText) {
                 return PURE_BLACK_TEXT_SECONDARY;
             }
-            if (key == Theme.key_chat_serviceBackground || key == Theme.key_chat_serviceBackgroundSelected
-                    || key == Theme.key_chat_topPanelBackground || key == Theme.key_chat_goDownButton) {
+            if (key == Theme.key_chat_serviceBackground
+                    || key == Theme.key_chat_serviceBackgroundSelected
+                    || key == Theme.key_chat_mediaTimeBackground) {
+                return PURE_BLACK_SERVICE_PILL;
+            }
+            if (key == Theme.key_chat_topPanelBackground || key == Theme.key_chat_goDownButton) {
                 return PURE_BLACK_SURFACE_ELEVATED;
             }
             if (key == Theme.key_chat_serviceText || key == Theme.key_chat_topPanelTitle || key == Theme.key_chat_topPanelMessage) {
@@ -473,6 +559,7 @@ public final class VayuThemes {
                 || key == Theme.key_chat_messageLinkOut
                 || key == Theme.key_chat_serviceBackground
                 || key == Theme.key_chat_serviceBackgroundSelected
+                || key == Theme.key_chat_mediaTimeBackground
                 || key == Theme.key_chat_serviceText
                 || key == Theme.key_chat_topPanelBackground
                 || key == Theme.key_chat_topPanelTitle

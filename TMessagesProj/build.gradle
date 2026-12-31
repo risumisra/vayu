@@ -99,7 +99,7 @@ android {
         versionCode = Integer.parseInt(APP_VERSION_CODE)
         minSdkVersion 24
         targetSdkVersion 36
-        versionName = APP_VERSION_NAME
+        versionName = "03.02.48"
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")

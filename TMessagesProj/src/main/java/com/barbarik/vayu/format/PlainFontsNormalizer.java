@@ -3,6 +3,7 @@ package com.barbarik.vayu.format;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
+import android.util.LruCache;
 
 import com.barbarik.vayu.config.VayuConfig;
 
@@ -17,6 +18,8 @@ public final class PlainFontsNormalizer {
 
     private static final Map<Integer, Character> SMALL_CAPS_MAP = new HashMap<>();
     private static final Map<Integer, Character> LOOKALIKE_MAP = new HashMap<>();
+    private static final LruCache<String, String> NAME_CACHE = new LruCache<>(1024);
+    private static final LruCache<String, String> MESSAGE_CACHE = new LruCache<>(512);
 
     static {
         SMALL_CAPS_MAP.put(0x1D00, 'a');
@@ -142,10 +145,16 @@ public final class PlainFontsNormalizer {
         if (!doFonts && !doEmoji && !doSpaces && !doSigns) {
             return text;
         }
+        boolean doAgg = VayuConfig.isAggressiveLookalikeFilterEnabled();
+        String cacheKey = (doFonts ? "F" : "") + (doEmoji ? "E" : "") + (doSpaces ? "S" : "") + (doSigns ? "G" : "") + (doAgg ? "A" : "") + ":" + text;
+        String cached = NAME_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
         try {
             String result = text;
             if (doFonts) {
-                result = normalizeWithMap(result, VayuConfig.isAggressiveLookalikeFilterEnabled()).text;
+                result = normalizeWithMap(result, doAgg).text;
             }
             if (doEmoji) {
                 result = stripEmojis(result);
@@ -156,7 +165,9 @@ public final class PlainFontsNormalizer {
             if (doSpaces) {
                 result = stripExtraSpacesAndPadding(result);
             }
-            return TextUtils.isEmpty(result) ? text : result;
+            String out = TextUtils.isEmpty(result) ? text : result;
+            NAME_CACHE.put(cacheKey, out);
+            return out;
         } catch (Throwable ignored) {
             return text;
         }
@@ -202,8 +213,16 @@ public final class PlainFontsNormalizer {
         if (isChannel && VayuConfig.getPlainFontsScope() == VayuConfig.PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY) {
             return text;
         }
+        boolean doAgg = VayuConfig.isAggressiveLookalikeFilterEnabled();
+        String cacheKey = (doAgg ? "A:" : "N:") + text;
+        String cached = MESSAGE_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
         try {
-            return normalizeWithMap(text, VayuConfig.isAggressiveLookalikeFilterEnabled()).text;
+            String out = normalizeWithMap(text, doAgg).text;
+            MESSAGE_CACHE.put(cacheKey, out);
+            return out;
         } catch (Throwable ignored) {
             return text;
         }

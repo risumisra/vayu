@@ -878,21 +878,6 @@ public final class VayuPreferencesActivity extends BaseFragment {
     }
 
     private CharSequence buildFooterWithHeart(Context context) {
-        String text = "Vayu built with \u2665 by Barbarik\nZero telemetry, zero external catalogs, zero cloud keys.";
-        int heartIdx = text.indexOf('\u2665');
-        android.text.SpannableStringBuilder ssb = new android.text.SpannableStringBuilder(text);
-        android.graphics.drawable.Drawable raw = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_vayu_heart);
-        if (raw != null && heartIdx >= 0) {
-            raw = raw.mutate();
-            int tint = Theme.isCurrentThemeDark() ? 0xFFA1A1AA : 0xFF71717A;
-            raw.setColorFilter(new android.graphics.PorterDuffColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN));
-            int size = AndroidUtilities.dp(13);
-            raw.setBounds(0, 0, size, size);
-            int align = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                    ? android.text.style.ImageSpan.ALIGN_CENTER
-                    : android.text.style.ImageSpan.ALIGN_BOTTOM;
-            ssb.setSpan(new android.text.style.ImageSpan(raw, align), heartIdx, heartIdx + 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        return ssb;
+        return "Vayu " + VayuConfig.DISPLAY_VERSION_NAME;
     }
 }

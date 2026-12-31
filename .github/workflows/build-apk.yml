@@ -155,6 +155,7 @@ jobs:
           BADGING="$("$BT/aapt2" dump badging "$APK")"
           echo "$BADGING" | grep -E '^(package:|minSdkVersion:|targetSdkVersion:|native-code:|application-label:|application-icon-)'
           echo "$BADGING" | grep -q "name='com.barbarik.vayu'" || { echo "::error::Package name mismatch"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='03.02.48'" || { echo "::error::versionName is not 03.02.48"; exit 1; }
           echo "$BADGING" | grep -q "application-label:'Vayu'" || { echo "::error::Application label is not Vayu"; exit 1; }
           echo "$BADGING" | grep -q "native-code:.*'arm64-v8a'" || { echo "::error::Missing arm64-v8a native-code"; exit 1; }
 
@@ -167,11 +168,11 @@ jobs:
 
           echo "=== VERIFY VERSION CODE STRICTLY INCREMENTED ==="
           PREV_CODE="$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
-          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73265 ]; then
-            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73265)"
+          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73285 ]; then
+            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73285)"
             exit 1
           fi
-          echo "OK: versionCode=$PREV_CODE > 73265"
+          echo "OK: versionCode=$PREV_CODE > 73285"
 
           echo "=== APKSIGNER VERIFY ==="
           SIGN_OUT="$("$BT/apksigner" verify --verbose --print-certs "$APK")"
@@ -322,7 +323,7 @@ jobs:
           SIZE="$(stat -c%s "release-dist/$APK_NAME")"
           PREV_CODE="$(awk -F= '/^APP_VERSION_CODE=/{print $2}' gradle.properties | tr -d '\r')"
           PREV_CODE="$(( (PREV_CODE + GITHUB_RUN_NUMBER) * 10 + 5 ))"
-          VERSION_NAME="$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2 | tr -d '\r')"
+          VERSION_NAME="03.02.48"
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
           elif [ -n "${{ inputs.release_tag }}" ]; then

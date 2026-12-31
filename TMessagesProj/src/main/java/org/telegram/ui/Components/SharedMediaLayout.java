@@ -194,6 +194,22 @@ import java.util.Objects;
 
 @SuppressWarnings("unchecked")
 public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, NotificationCenter.NotificationCenterDelegate, DialogCell.DialogCellDelegate, RecyclerListView.SectionContentAboveTop {
+    private boolean vayuBlocked;
+
+    public void setVayuBlocked(boolean blocked) {
+        this.vayuBlocked = blocked;
+        if (blocked && sharedMediaData != null) {
+            for (int i = 0; i < sharedMediaData.length; i++) {
+                if (sharedMediaData[i] != null) {
+                    sharedMediaData[i].endReached[0] = true;
+                    sharedMediaData[i].endReached[1] = true;
+                    sharedMediaData[i].startReached = true;
+                    sharedMediaData[i].loading = false;
+                }
+            }
+        }
+    }
+
     public static final int TAB_PHOTOVIDEO = 0;
     public static final int TAB_FILES = 1;
     public static final int TAB_VOICE = 2;
@@ -877,12 +893,25 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         private BaseFragment parentFragment;
         private ArrayList<SharedMediaPreloaderDelegate> delegates = new ArrayList<>();
         private boolean mediaWasLoaded;
+        private boolean vayuBlocked;
+
+        public void setVayuBlocked(boolean blocked) {
+            this.vayuBlocked = blocked;
+            if (blocked) {
+                for (int i = 0; i < lastMediaCount.length; i++) {
+                    lastMediaCount[i] = 0;
+                    mediaCount[i] = 0;
+                    mediaMergeCount[i] = 0;
+                }
+            }
+        }
 
         public long getTopicId() {
             return topicId;
         }
 
         public boolean hasSharedMedia() {
+            if (vayuBlocked) return false;
             int[] hasMedia = getLastMediaCount();
             if (hasMedia == null) return false;
             for (int i = 0; i < hasMedia.length; ++i) {
@@ -1035,6 +1064,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         @Override
         public void didReceivedNotification(int id, int account, Object... args) {
+            if (vayuBlocked) {
+                return;
+            }
             if (id == NotificationCenter.mediaCountsDidLoad) {
                 long did = (Long) args[0];
                 long topicId = (Long) args[1];
@@ -4742,10 +4774,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 } else {
                     type = MediaDataController.MEDIA_URL;
                 }
-                if (!sharedMediaData[stype].endReached[0]) {
+                if (!vayuBlocked && !sharedMediaData[stype].endReached[0]) {
                     sharedMediaData[stype].loading = true;
                     profileActivity.getMediaDataController().loadMedia(dialog_id, 50, sharedMediaData[stype].max_id[0], 0, type, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[stype].requestIndex, null, null);
-                } else if (mergeDialogId != 0 && !sharedMediaData[stype].endReached[1]) {
+                } else if (!vayuBlocked && mergeDialogId != 0 && !sharedMediaData[stype].endReached[1]) {
                     sharedMediaData[stype].loading = true;
                     profileActivity.getMediaDataController().loadMedia(mergeDialogId, 50, sharedMediaData[stype].max_id[1], 0, type, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[stype].requestIndex, null, null);
                 }
@@ -4795,6 +4827,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             type = MediaDataController.MEDIA_GIF;
         } else {
             type = MediaDataController.MEDIA_URL;
+        }
+        if (vayuBlocked) {
+            sharedMediaData[selectedType].loading = false;
+            return;
         }
         sharedMediaData[selectedType].loading = true;
         profileActivity.getMediaDataController().loadMedia(dialog_id, 50, 0, sharedMediaData[selectedType].min_id, type, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[selectedType].requestIndex, null, null);
@@ -6103,7 +6139,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         sharedMediaData[type].setTotalCount(loadIndex, localCount);
                     }
                 }
-                if (!fromStart && loadIndex == 0 && sharedMediaData[type].endReached[loadIndex] && mergeDialogId != 0) {
+                if (!vayuBlocked && !fromStart && loadIndex == 0 && sharedMediaData[type].endReached[loadIndex] && mergeDialogId != 0) {
                     sharedMediaData[type].loading = true;
                     profileActivity.getMediaDataController().loadMedia(mergeDialogId, 50, sharedMediaData[type].max_id[1], 0, type, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[type].requestIndex, null, null);
                 }
@@ -7425,7 +7461,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 if (type == TAB_POLL) {
                     type = MEDIA_POLL;
                 }
-                if (!sharedMediaData[type].loading && !sharedMediaData[type].endReached[0] && sharedMediaData[type].messages.isEmpty()) {
+                if (!vayuBlocked && !sharedMediaData[type].loading && !sharedMediaData[type].endReached[0] && sharedMediaData[type].messages.isEmpty()) {
                     sharedMediaData[type].loading = true;
                     documentsAdapter.notifyDataSetChanged();
                     if (type == 0) {

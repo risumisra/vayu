@@ -3637,10 +3637,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public void setSections() {
-        setSections(dp(12), dp(ExteraConfig.getSectionRadiusDp()), false);
+        float radius = com.barbarik.vayu.theme.VayuThemes.isPureBlackActive() ? 16 : ExteraConfig.getSectionRadiusDp();
+        setSections(dp(12), dp(radius), false);
     }
     public void setSections(boolean topPadding) {
-        setSections(dp(12), dp(ExteraConfig.getSectionRadiusDp()), topPadding);
+        float radius = com.barbarik.vayu.theme.VayuThemes.isPureBlackActive() ? 16 : ExteraConfig.getSectionRadiusDp();
+        setSections(dp(12), dp(radius), topPadding);
     }
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         final Utilities.CallbackReturn<View, Boolean> isSectionView =
@@ -3727,7 +3729,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
-        return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        return com.barbarik.vayu.theme.VayuThemes.isPureBlackActive()
+                ? com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CARD
+                : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 
     int getSectionsBackgroundColorForDecoration() {
@@ -4143,7 +4147,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-        sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
+        boolean pureBlack = com.barbarik.vayu.theme.VayuThemes.isPureBlackActive();
+        int fill = pureBlack ? com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CARD : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        sectionBackgroundPaint.setColor(multAlpha(fill, alpha));
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
@@ -4154,6 +4160,26 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+        }
+        if (pureBlack && (topRadius > 0 || bottomRadius > 0)) {
+            float strokeW = Math.max(1f, AndroidUtilities.dpf2(0.75f));
+            sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
+            sectionBackgroundStrokePaint.setStrokeWidth(strokeW);
+            sectionBackgroundStrokePaint.setColor(multAlpha(com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CARD_BORDER, alpha));
+            float half = strokeW * 0.5f;
+            float l = rect.left + half;
+            float t = rect.top + half;
+            float r = rect.right - half;
+            float b = rect.bottom - half;
+            if (topRadius == bottomRadius) {
+                canvas.drawRoundRect(l, t, r, b, topRadius, topRadius, sectionBackgroundStrokePaint);
+            } else {
+                sectionBackgroundPath.rewind();
+                radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
+                radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
+                sectionBackgroundPath.addRoundRect(l, t, r, b, radii, Path.Direction.CW);
+                canvas.drawPath(sectionBackgroundPath, sectionBackgroundStrokePaint);
+            }
         }
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {

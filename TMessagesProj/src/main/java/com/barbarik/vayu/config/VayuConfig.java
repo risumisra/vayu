@@ -37,7 +37,8 @@ public final class VayuConfig {
     public static final int ACCENT_SLATE = 2;
 
     public static final String APP_NAME = "Vayu";
-    public static final String ATTRIBUTION_TEXT = "Vayu built with love by Barbarik";
+    public static final String DISPLAY_VERSION_NAME = "03.02.48";
+    public static final String ATTRIBUTION_TEXT = "Vayu 03.02.48";
     public static final String WEBSITE_URL = "https://vayu.barbarik.dev";
     public static final String GITHUB_REPO_URL = "https://github.com/risumisra/vayu";
     public static final String RELEASES_API_URL = "https://api.github.com/repos/risumisra/vayu/releases/latest";
@@ -592,5 +593,13 @@ public final class VayuConfig {
 
     public static void setLocalEmojiStatusDocId(long docId) {
         getPrefs().edit().putLong("local_emoji_status_doc_id", Math.max(0L, docId)).apply();
+    }
+
+    public static boolean isDefaultThemeSeeded() {
+        return getPrefs().getBoolean("vayu_default_theme_seeded", false);
+    }
+
+    public static void setDefaultThemeSeeded(boolean seeded) {
+        getPrefs().edit().putBoolean("vayu_default_theme_seeded", seeded).apply();
     }
 }

@@ -1395,6 +1395,18 @@ public class ChatActivity extends BaseFragment implements
     public boolean isVayuDecoySession() {
         return vayuDecoySession;
     }
+
+    private static boolean isAllowedInVayuDecoy(MessageObject item) {
+        if (item == null || item.messageOwner == null) {
+            return false;
+        }
+        if (item.isSticker() || item.isAnimatedSticker()) {
+            return true;
+        }
+        TLRPC.MessageMedia media = item.messageOwner.media;
+        boolean noMedia = media == null || media instanceof TLRPC.TL_messageMediaEmpty;
+        return noMedia && item.type == MessageObject.TYPE_TEXT && !android.text.TextUtils.isEmpty(item.messageOwner.message);
+    }
     private long activityResumeTime;
 
     private int transitionAnimationIndex;
@@ -3654,7 +3666,8 @@ public class ChatActivity extends BaseFragment implements
                 if (historyPreloaded) {
                     lastLoadIndex++;
                 } else {
-                    getMessagesController().loadMessages(dialog_id, mergeDialogId, loadInfo, initialMessagesSize, startLoadFromMessageId, 0, true, 0, classGuid, 2, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
+                    int loadCount = vayuDecoySession ? 80 : initialMessagesSize;
+                    getMessagesController().loadMessages(dialog_id, mergeDialogId, loadInfo, loadCount, startLoadFromMessageId, 0, true, 0, classGuid, 2, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
                 }
             }
             if ((chatMode == 0 || chatMode == MODE_SAVED && getSavedDialogId() == getUserConfig().getClientUserId()) && (!isThreadChat() || isTopic)) {
@@ -23133,14 +23146,14 @@ public class ChatActivity extends BaseFragment implements
             if (messArr != null && keepCount > 0) {
                 for (int i = 0; i < messArr.size() && decoySlice.size() < keepCount; i++) {
                     MessageObject item = messArr.get(i);
-                    if (item != null) {
+                    if (item != null && isAllowedInVayuDecoy(item)) {
                         decoySlice.add(item);
                     }
                 }
             }
             if (com.barbarik.vayu.config.VayuConfig.isKeepDecoySentMessagesEnabled() && dialog_id != 0L) {
                 java.util.List<com.barbarik.vayu.data.VayuDatabase.DecoyMessageRecord> savedDecoys = com.barbarik.vayu.data.VayuDatabase.getInstance().getDecoyMessages(dialog_id);
-                for (int i = savedDecoys.size() - 1; i >= 0; i--) {
+                for (int i = 0; i < savedDecoys.size(); i++) {
                     com.barbarik.vayu.data.VayuDatabase.DecoyMessageRecord rec = savedDecoys.get(i);
                     TLRPC.TL_message dm = new TLRPC.TL_message();
                     dm.id = -(int) (Math.abs(rec.id) + 1000L);
@@ -23152,8 +23165,13 @@ public class ChatActivity extends BaseFragment implements
                     dm.date = (int) (rec.timestampMs / 1000L);
                     dm.message = rec.text;
                     dm.flags = 2;
-                    decoySlice.add(0, new MessageObject(currentAccount, dm, true, true));
+                    decoySlice.add(new MessageObject(currentAccount, dm, true, true));
                 }
+                java.util.Collections.sort(decoySlice, (a, b) -> {
+                    int da = a.messageOwner != null ? a.messageOwner.date : 0;
+                    int db = b.messageOwner != null ? b.messageOwner.date : 0;
+                    return Integer.compare(db, da);
+                });
             }
             messArr = decoySlice;
             endReached[0] = true;

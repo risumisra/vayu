@@ -199,22 +199,21 @@ public final class VayuUpdater {
         }
         String cleanTag = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
         int dashIdx = cleanTag.indexOf('-');
-        String baseVer = dashIdx > 0 ? cleanTag.substring(0, dashIdx) : cleanTag;
-        int cmp = compareSemantic(baseVer, BuildConfig.VERSION_NAME);
-        if (cmp != 0) {
-            return cmp > 0;
-        }
         if (dashIdx > 0) {
             try {
                 int buildNum = Integer.parseInt(cleanTag.substring(dashIdx + 1).replaceAll("[^0-9]", ""));
                 long localBuild = installedCode > 0 ? (installedCode / 10L) - 7304L : 0L;
-                if (localBuild > 0) {
+                if (buildNum > 0 && localBuild > 0) {
                     return buildNum > localBuild;
                 }
             } catch (NumberFormatException ignored) {
             }
         }
-        return !cleanTag.equalsIgnoreCase(BuildConfig.VERSION_NAME);
+        String baseVer = dashIdx > 0 ? cleanTag.substring(0, dashIdx) : cleanTag;
+        if (baseVer.equalsIgnoreCase(BuildConfig.VERSION_NAME)) {
+            return false;
+        }
+        return compareSemantic(baseVer, BuildConfig.VERSION_NAME) > 0;
     }
 
     private static int compareSemantic(String a, String b) {

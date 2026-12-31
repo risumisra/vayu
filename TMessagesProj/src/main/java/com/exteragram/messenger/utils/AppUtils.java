@@ -298,7 +298,7 @@ public class AppUtils {
             builder.append("Lite ");
         }
 
-        builder.append(BuildVars.BUILD_VERSION_STRING);
+        builder.append(com.barbarik.vayu.config.VayuConfig.DISPLAY_VERSION_NAME);
 
         try {
             PackageInfo info = ApplicationLoader.applicationContext
@@ -307,10 +307,6 @@ public class AppUtils {
             builder.append(" (").append(PackageInfoCompat.getLongVersionCode(info)).append(")");
         } catch (PackageManager.NameNotFoundException e) {
             FileLog.e(e);
-        }
-
-        if (AppUtils.isAppModified()) {
-            builder.append("\n").append(com.barbarik.vayu.config.VayuConfig.ATTRIBUTION_TEXT);
         }
 
         return builder.toString();
