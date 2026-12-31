@@ -36711,6 +36711,15 @@ public class ChatActivity extends BaseFragment implements
                 undoView.showWithAction(0, UndoView.ACTION_MESSAGE_COPIED, null);
                 break;
             }
+            case 9910: {
+                if (getParentActivity() != null && selectedObject != null) {
+                    com.barbarik.vayu.ayu.QuietTtlSaver.saveQuietly(getParentActivity(), currentAccount, selectedObject);
+                }
+                selectedObject = null;
+                selectedObjectGroup = null;
+                selectedObjectToEditCaption = null;
+                break;
+            }
             case OPTION_SAVE_TO_GALLERY: {
                 if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
@@ -49940,6 +49949,11 @@ public class ChatActivity extends BaseFragment implements
                         icons.add(R.drawable.msg_gif);
                     }
                 } else if (type == 4) {
+                    if (com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(selectedObject)) {
+                        items.add("Save Quietly");
+                        options.add(9910);
+                        icons.add(R.drawable.msg_download);
+                    }
                     if (!selectedObject.needDrawBluredPreview() && selectedObject.getDocument() != null && ExteraConfig.getShowClearButton()) {
                         items.add(LocaleController.getString(R.string.Clear));
                         options.add(OPTION_CLEAR_FROM_CACHE);

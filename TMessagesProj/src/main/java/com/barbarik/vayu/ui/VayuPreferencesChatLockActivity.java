@@ -111,6 +111,7 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
             handleRowClick(context, rows.get(position));
         });
         root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        root.addView(com.barbarik.vayu.theme.VayuThemes.createProgressiveHeaderScrim(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, android.view.Gravity.TOP));
 
         rebuildRows();
         fragmentView = root;
@@ -393,12 +394,19 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
             if (lp == null) {
                 lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             }
-            if (row.type == TYPE_HEADER || row.type == TYPE_CHECK || row.type == TYPE_SETTINGS) {
+            if (row.type == TYPE_HEADER) {
+                lp.leftMargin = hPad;
+                lp.rightMargin = hPad;
+                lp.topMargin = position == 0 ? AndroidUtilities.dp(8) : AndroidUtilities.dp(12);
+                lp.bottomMargin = AndroidUtilities.dp(4);
+                holder.itemView.setLayoutParams(lp);
+                holder.itemView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            } else if (isCardType(row.type)) {
                 boolean prevInCard = position > 0 && isCardType(rows.get(position - 1).type);
                 boolean nextInCard = position + 1 < rows.size() && isCardType(rows.get(position + 1).type);
                 lp.leftMargin = hPad;
                 lp.rightMargin = hPad;
-                lp.topMargin = prevInCard ? 0 : AndroidUtilities.dp(6);
+                lp.topMargin = 0;
                 lp.bottomMargin = nextInCard ? 0 : AndroidUtilities.dp(2);
                 holder.itemView.setLayoutParams(lp);
                 holder.itemView.setBackground(com.barbarik.vayu.theme.VayuThemes.createSectionCardDrawable(!prevInCard, !nextInCard));
@@ -431,7 +439,7 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         }
 
         private boolean isCardType(int type) {
-            return type == TYPE_HEADER || type == TYPE_CHECK || type == TYPE_SETTINGS;
+            return type == TYPE_CHECK || type == TYPE_SETTINGS;
         }
     }
 }

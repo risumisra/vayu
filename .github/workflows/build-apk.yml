@@ -107,8 +107,11 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/config/exteraGram.jks
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/google-services.json
+            "$BUILD_PYTHON" -c "import json; d=json.load(open('TMessagesProj/google-services.json')); pkgs=[c.get('client_info',{}).get('android_client_info',{}).get('package_name') for c in d.get('client',[])]; assert 'com.barbarik.vayu' in pkgs, 'Missing com.barbarik.vayu in google-services.json'"
+            echo "FCM google-services.json validated for com.barbarik.vayu"
           else
             rm -f TMessagesProj/google-services.json
+            echo "GOOGLE_SERVICES_JSON_BASE64 not set; building with Keep-Alive fallback only"
           fi
           API_ID_CLEAN="$(printf '%s' "$TELEGRAM_API_ID" | tr -cd '0-9')"
           HASH_CLEAN="$(printf '%s' "$TELEGRAM_API_HASH" | tr -d '"\r\n\t ')"
@@ -268,6 +271,11 @@ jobs:
               print(f"OK: resources.arsc uncompressed, {so_count} valid arm64-v8a ELF64 .so files")
               print("OK: all provider authorities, custom permissions, and exported attributes verified")
           PY
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "::error::Release APK must not be debuggable"
+            exit 1
+          fi
+          echo "OK: application-debuggable is false"
 
       - name: Collect APK and generate SHA-256 checksum
         id: pkg
@@ -303,7 +311,7 @@ jobs:
           - **Package ID:** \`com.barbarik.vayu\` (installs side-by-side with official Telegram)
           - **versionCode:** \`${PREV_CODE}\`
           - **Base:** Vayu ${VERSION_NAME} (Material 3, 120Hz rendering, full flavor with local Python plugins)
-          - **Highlights:** Native Telegram-themed Vayu Preferences, zero exteraGram/external catalog branding, native PasscodeView Single-Chat Lock with Biometrics & 2-mode Decoy PIN, universal Wrong-Chat Guard across send paths, local SQLite anti-delete & anti-edit with Saved History controls, enhanced Freeze Last Seen, Plain Fonts Unicode normalizer, in-app SHA-256 verified updates, and zero AI/cloud API dependencies.
+          - **Highlights:** Symmetrical 16dp Pure Black obsidian cards, monochrome read ticks & media labels, high-contrast bottom pill bar, progressive header blur scrim, quiet view-once MediaStore saving, R8 optimized & obfuscated release build, auto-biometrics Chat Lock with real ChatActivity Decoy, Stay Offline mode, offline SQLite history & analytics, Plain Fonts, Protected Content bypass, and SHA-256 verified in-app updates.
           - **SHA-256:** \`${SHA}\`
           EOF
 
@@ -312,6 +320,15 @@ jobs:
         with:
           name: VAYU-arm64-v8a-release
           path: release-dist/*
+          retention-days: 30
+
+      - name: Upload private R8 mapping artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VAYU-r8-mapping-private
+          path: TMessagesProj/build/outputs/mapping/**/mapping.txt
+          if-no-files-found: ignore
           retention-days: 30
 
       - name: Publish GitHub Release

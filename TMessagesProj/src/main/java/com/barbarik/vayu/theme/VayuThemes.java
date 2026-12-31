@@ -24,21 +24,23 @@ public final class VayuThemes {
     public static final int ACCENT_SLATE_COLOR = Color.parseColor("#94A3B8");
 
     public static final int PURE_BLACK_CANVAS = 0xFF000000;
-    public static final int PURE_BLACK_CARD = 0xFF0E0E10;
-    public static final int PURE_BLACK_CARD_BORDER = 0xFF1E1E22;
-    public static final int PURE_BLACK_DIVIDER = 0xFF1B1B1F;
+    public static final int PURE_BLACK_CARD = 0xFF0D0D10;
+    public static final int PURE_BLACK_CARD_BORDER = 0xFF19191D;
+    public static final int PURE_BLACK_DIVIDER = 0xFF18181C;
     public static final int PURE_BLACK_BUBBLE_IN = 0xFF121215;
     public static final int PURE_BLACK_BUBBLE_OUT = 0xFF242429;
     public static final int PURE_BLACK_SURFACE_ELEVATED = 0xFF161619;
     public static final int PURE_BLACK_REPLY_BG = 0xFF1B1B20;
     public static final int PURE_BLACK_REACTION_BG = 0xFF18181B;
     public static final int PURE_BLACK_REACTION_ACTIVE = 0xFF2E2E34;
-    public static final int PURE_BLACK_PILL_ACTIVE = 0xFF202024;
+    public static final int PURE_BLACK_PILL_ACTIVE = 0xFF24242A;
     public static final int PURE_BLACK_TRACK_OFF = 0xFF1A1A1E;
     public static final int PURE_BLACK_TEXT_PRIMARY = 0xFFF5F5F7;
     public static final int PURE_BLACK_TEXT_SECONDARY = 0xFF8E8E93;
     public static final int PURE_BLACK_TEXT_MUTED = 0xFF71717A;
     public static final int PURE_BLACK_TEXT_BRIGHT = 0xFFD4D4D8;
+    public static final int PURE_BLACK_READ_TICK = 0xFFE4E4E7;
+    public static final int PURE_BLACK_MEDIA_LABEL = 0xFFA1A1AA;
     public static final int MONO_WHITE = 0xFFFFFFFF;
     public static final int MONO_BLACK = 0xFF000000;
     public static final int MONO_GREY = 0xFF8E8E93;
@@ -118,10 +120,27 @@ public final class VayuThemes {
         GradientDrawable d = new GradientDrawable();
         d.setColor(isPureBlackActive() ? PURE_BLACK_CARD : Theme.getColor(Theme.key_windowBackgroundWhite));
         d.setCornerRadii(new float[]{topR, topR, topR, topR, botR, botR, botR, botR});
-        if (isPureBlackActive()) {
-            d.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), PURE_BLACK_CARD_BORDER);
+        if (isPureBlackActive() && (topRounded && bottomRounded)) {
+            d.setStroke(1, PURE_BLACK_CARD_BORDER);
         }
         return d;
+    }
+
+    public static View createProgressiveHeaderScrim(android.content.Context context) {
+        View scrim = new View(context);
+        int baseColor = isPureBlackActive() ? PURE_BLACK_CANVAS : Theme.getColor(Theme.key_windowBackgroundGray);
+        int rgb = baseColor & 0x00FFFFFF;
+        int[] colors = new int[]{
+                baseColor,
+                rgb | 0xCC000000,
+                rgb | 0x66000000,
+                rgb
+        };
+        GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
+        scrim.setBackground(gd);
+        scrim.setClickable(false);
+        scrim.setFocusable(false);
+        return scrim;
     }
 
     public static boolean hasOverride(int key) {
@@ -235,6 +254,24 @@ public final class VayuThemes {
             if (key == Theme.key_chats_onlineCircle || key == Theme.key_chats_nameMessage) {
                 return PURE_BLACK_TEXT_BRIGHT;
             }
+            if (key == Theme.key_chats_sentReadCheck) {
+                return PURE_BLACK_READ_TICK;
+            }
+            if (key == Theme.key_chats_sentCheck || key == Theme.key_chats_sentClock) {
+                return PURE_BLACK_TEXT_MUTED;
+            }
+            if (key == Theme.key_chats_attachMessage
+                    || key == Theme.key_chats_actionMessage
+                    || key == Theme.key_chats_message
+                    || key == Theme.key_chats_messageArchived
+                    || key == Theme.key_chats_message_threeLines) {
+                return PURE_BLACK_MEDIA_LABEL;
+            }
+            if (key == Theme.key_dialogTextBlue
+                    || key == Theme.key_dialogTextBlue2
+                    || key == Theme.key_dialogTextBlue4) {
+                return PURE_BLACK_READ_TICK;
+            }
             if (key == Theme.key_switchTrack || key == Theme.key_switch2Track || key == Theme.key_switchTrackBlue) {
                 return PURE_BLACK_TRACK_OFF;
             }
@@ -288,6 +325,17 @@ public final class VayuThemes {
                 || key == Theme.key_chats_menuTopBackgroundCats
                 || key == Theme.key_chats_onlineCircle
                 || key == Theme.key_chats_nameMessage
+                || key == Theme.key_chats_sentReadCheck
+                || key == Theme.key_chats_sentCheck
+                || key == Theme.key_chats_sentClock
+                || key == Theme.key_chats_attachMessage
+                || key == Theme.key_chats_actionMessage
+                || key == Theme.key_chats_message
+                || key == Theme.key_chats_messageArchived
+                || key == Theme.key_chats_message_threeLines
+                || key == Theme.key_dialogTextBlue
+                || key == Theme.key_dialogTextBlue2
+                || key == Theme.key_dialogTextBlue4
                 || key == Theme.key_player_background
                 || key == Theme.key_inappPlayerBackground
                 || key == Theme.key_profile_actionBackground

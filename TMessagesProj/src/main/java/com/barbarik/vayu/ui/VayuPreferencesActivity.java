@@ -100,6 +100,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_ABOUT_REPO = 43;
     private static final int ID_ABOUT_CHANNEL = 44;
     private static final int ID_ABOUT_GROUP = 45;
+    private static final int ID_ABOUT_LEGAL = 47;
 
     private static final class Row {
         final int id;
@@ -152,6 +153,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
             handleClick(context, view, rows.get(position));
         });
         root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        root.addView(VayuThemes.createProgressiveHeaderScrim(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, android.view.Gravity.TOP));
 
         rebuildRows();
         fragmentView = root;
@@ -249,16 +251,17 @@ public final class VayuPreferencesActivity extends BaseFragment {
 
         rows.add(new Row(0, TYPE_HEADER, "About", null, false, false));
         rows.add(new Row(ID_ABOUT_REPO, TYPE_SETTINGS, "Vayu", "GitHub", false, true));
+        rows.add(new Row(ID_ABOUT_SITE, TYPE_SETTINGS, "Website", "vayu.barbarik.dev", false, true));
         boolean hasChannel = !VayuConfig.TELEGRAM_CHANNEL_URL.isEmpty();
         boolean hasGroup = !VayuConfig.SUPPORT_GROUP_URL.isEmpty();
-        rows.add(new Row(ID_ABOUT_SITE, TYPE_SETTINGS, "Website", "vayu.barbarik.dev", false, hasChannel || hasGroup));
+        rows.add(new Row(ID_ABOUT_LEGAL, TYPE_SETTINGS, "Legal & Open Source Licenses", "GPLv3", false, hasChannel || hasGroup));
         if (hasChannel) {
             rows.add(new Row(ID_ABOUT_CHANNEL, TYPE_SETTINGS, "Official Channel", "", false, hasGroup));
         }
         if (hasGroup) {
             rows.add(new Row(ID_ABOUT_GROUP, TYPE_SETTINGS, "Support Group", "", false, false));
         }
-        rows.add(new Row(0, TYPE_INFO, VayuConfig.ATTRIBUTION_TEXT + "\nOpen-source GPLv3. Zero telemetry, zero external catalogs, zero cloud keys.", null, false, false));
+        rows.add(new Row(0, TYPE_INFO, VayuConfig.ATTRIBUTION_TEXT + "\nZero telemetry, zero external catalogs, zero cloud keys.", null, false, false));
 
         if (adapter != null) {
             adapter.notifyDataSetChanged();
@@ -540,6 +543,9 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_ABOUT_GROUP:
                 Browser.openUrl(getParentActivity(), VayuConfig.SUPPORT_GROUP_URL);
                 break;
+            case ID_ABOUT_LEGAL:
+                Browser.openUrl(getParentActivity(), VayuConfig.LICENSE_URL);
+                break;
             default:
                 break;
         }
@@ -757,12 +763,19 @@ public final class VayuPreferencesActivity extends BaseFragment {
             if (lp == null) {
                 lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             }
-            if (row.type == TYPE_HEADER || row.type == TYPE_CHECK || row.type == TYPE_SETTINGS) {
+            if (row.type == TYPE_HEADER) {
+                lp.leftMargin = hPad;
+                lp.rightMargin = hPad;
+                lp.topMargin = position == 0 ? AndroidUtilities.dp(8) : AndroidUtilities.dp(12);
+                lp.bottomMargin = AndroidUtilities.dp(4);
+                holder.itemView.setLayoutParams(lp);
+                holder.itemView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            } else if (isCardType(row.type)) {
                 boolean prevInCard = position > 0 && isCardType(rows.get(position - 1).type);
                 boolean nextInCard = position + 1 < rows.size() && isCardType(rows.get(position + 1).type);
                 lp.leftMargin = hPad;
                 lp.rightMargin = hPad;
-                lp.topMargin = prevInCard ? 0 : AndroidUtilities.dp(6);
+                lp.topMargin = 0;
                 lp.bottomMargin = nextInCard ? 0 : AndroidUtilities.dp(2);
                 holder.itemView.setLayoutParams(lp);
                 holder.itemView.setBackground(VayuThemes.createSectionCardDrawable(!prevInCard, !nextInCard));
@@ -796,7 +809,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         }
 
         private boolean isCardType(int type) {
-            return type == TYPE_HEADER || type == TYPE_CHECK || type == TYPE_SETTINGS;
+            return type == TYPE_CHECK || type == TYPE_SETTINGS;
         }
     }
 }

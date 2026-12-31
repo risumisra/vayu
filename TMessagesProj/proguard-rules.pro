@@ -141,12 +141,10 @@
 -keep class ru.noties.jlatexmath.** { *; }
 -dontwarn org.scilab.forge.jlatexmath.**
 
-# Use -keep to explicitly keep any other classes shrinking would remove
--dontoptimize
--dontobfuscate
-
--keep,allowshrinking class ** {
-    *;
+-keep class org.telegram.messenger.GcmPushListenerService { *; }
+-keep class com.barbarik.vayu.updater.VayuFileProvider { <init>(); }
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
 -keepnames class ** extends org.telegram.ui.ActionBar.BaseFragment

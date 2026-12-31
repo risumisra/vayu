@@ -534,4 +534,12 @@ public final class VayuConfig {
     public static void setLastUpdateCheckTimeMs(long ms) {
         getPrefs().edit().putLong("last_update_check_ms", ms).apply();
     }
+
+    public static boolean isShowBottomTabLabelsEnabled() {
+        return getPrefs().getBoolean("show_bottom_tab_labels", true);
+    }
+
+    public static void setShowBottomTabLabelsEnabled(boolean value) {
+        getPrefs().edit().putBoolean("show_bottom_tab_labels", value).apply();
+    }
 }
