@@ -243,14 +243,21 @@ public final class VayuThemes {
                     || key == Theme.key_profile_actionBackground) {
                 return PURE_BLACK_CANVAS;
             }
-            if (key == Theme.key_windowBackgroundWhite
-                    || key == Theme.key_dialogBackground
+            if (key == Theme.key_windowBackgroundWhite) {
+                return PURE_BLACK_CANVAS;
+            }
+            if (key == Theme.key_dialogBackground
                     || key == Theme.key_dialogBackgroundGray
                     || key == Theme.key_actionBarDefaultSubmenuBackground
                     || key == Theme.key_chat_messagePanelBackground
                     || key == Theme.key_player_background
                     || key == Theme.key_inappPlayerBackground) {
                 return PURE_BLACK_CARD;
+            }
+            if (key == Theme.key_player_progress
+                    || key == Theme.key_progressCircle
+                    || key == Theme.key_dialog_inlineProgressBackground) {
+                return MONO_WHITE;
             }
             if (key == Theme.key_divider
                     || key == Theme.key_windowBackgroundGrayShadow
@@ -420,6 +427,9 @@ public final class VayuThemes {
                 || key == Theme.key_dialogTextBlue2
                 || key == Theme.key_dialogTextBlue4
                 || key == Theme.key_player_background
+                || key == Theme.key_player_progress
+                || key == Theme.key_progressCircle
+                || key == Theme.key_dialog_inlineProgressBackground
                 || key == Theme.key_inappPlayerBackground
                 || key == Theme.key_profile_actionBackground
                 || key == Theme.key_divider

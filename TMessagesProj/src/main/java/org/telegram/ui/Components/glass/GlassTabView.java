@@ -626,22 +626,47 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (!mainNavigationTab) {
             return;
         }
-        final boolean shouldHide = !VayuConfig.isShowBottomTabLabelsEnabled();
-        labelHidden = shouldHide;
-        imageView.setLayoutParams(LayoutHelper.createFrame(
-                24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabIconTopDp(), 0, 0
-        ));
-        if (backupImageView != null) {
-            backupImageView.setLayoutParams(LayoutHelper.createFrame(
-                    22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabAvatarTopDp(), 0, 0
-            ));
-        }
-        textView.setVisibility(shouldHide ? GONE : VISIBLE);
-        if (shouldHide) {
+        final int mode = VayuConfig.getBottomTabDisplayMode();
+        final boolean iconsOnly = mode == VayuConfig.BOTTOM_TAB_MODE_ICONS_ONLY;
+        final boolean textOnly = mode == VayuConfig.BOTTOM_TAB_MODE_TEXT_ONLY;
+        labelHidden = iconsOnly;
+        if (textOnly) {
+            imageView.setVisibility(GONE);
+            if (backupImageView != null) {
+                backupImageView.setVisibility(GONE);
+            }
+            textView.setVisibility(VISIBLE);
+            textView.setGravity(Gravity.CENTER);
+            textView.setIncludeFontPadding(false);
+            textView.setEllipsize(TextUtils.TruncateAt.END);
+            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER, 4, 0, 4, 0));
             setContentDescription(textView.getText());
         } else {
-            textView.setEllipsize(TextUtils.TruncateAt.END);
-            textView.setIncludeFontPadding(false);
+            if (backupImageView != null) {
+                imageView.setVisibility(GONE);
+                backupImageView.setVisibility(VISIBLE);
+                backupImageView.setLayoutParams(LayoutHelper.createFrame(
+                        22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabAvatarTopDp(), 0, 0
+                ));
+            } else {
+                imageView.setVisibility(VISIBLE);
+                imageView.setLayoutParams(LayoutHelper.createFrame(
+                        24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabIconTopDp(), 0, 0
+                ));
+            }
+            textView.setVisibility(iconsOnly ? GONE : VISIBLE);
+            if (iconsOnly) {
+                setContentDescription(textView.getText());
+            } else {
+                textView.setGravity(Gravity.CENTER);
+                textView.setEllipsize(TextUtils.TruncateAt.END);
+                textView.setIncludeFontPadding(false);
+                if (useMainTabSelectedIndicator) {
+                    MainTabsUiHelper.applyMaterial3MainTabStyle(textView);
+                } else {
+                    textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 28.33f, 0, 0));
+                }
+            }
         }
         requestLayout();
         invalidate();

@@ -361,6 +361,13 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         items.add(UItem.asShadow(-1, null));
         bioRow = items.size();
         items.add(UItem.asCustom(bioEdit));
+        if (com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled()) {
+            items.add(UItem.asButton(9910, R.drawable.msg_emoji_smiles, "Insert Custom Emoji in Bio"));
+            if (!getUserConfig().isPremium()) {
+                long localStatusId = com.barbarik.vayu.emoji.VayuCustomEmojiHelper.getLocalEmojiStatusDocId();
+                items.add(UItem.asButton(9911, R.drawable.msg_emoji_activities, localStatusId > 0L ? "Change Local Emoji Status" : "Set Local Emoji Status"));
+            }
+        }
         items.add(UItem.asShadow(bioInfo));
 
         final TLRPC.User user = getUserConfig().getCurrentUser();
@@ -523,6 +530,10 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                 null,
                 false, birthday != null, getResourceProvider()
             ).create());
+        } else if (item.id == 9910) {
+            openVayuBioEmojiPicker(view);
+        } else if (item.id == 9911) {
+            openVayuLocalStatusPicker(view);
         } else if (item.id == BUTTON_REMOVE_BIRTHDAY) {
             birthday = null;
             if (listView != null) {
@@ -624,6 +635,59 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         }
     }
 
+    private void openVayuBioEmojiPicker(View anchor) {
+        if (getContext() == null || bioEdit == null) {
+            return;
+        }
+        final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
+        SelectAnimatedEmojiDialog picker = new SelectAnimatedEmojiDialog(this, getContext(), false, 0, SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS, true, getResourceProvider(), 16) {
+            @Override
+            protected void onEmojiSelected(View emojiView, Long documentId, TLRPC.Document document, org.telegram.tgnet.tl.TL_stars.TL_starGiftUnique gift, Integer until) {
+                if (documentId != null && documentId > 0L) {
+                    String fallback = document != null ? org.telegram.messenger.MessageObject.findAnimatedEmojiEmoticon(document, "\u2728") : "\u2728";
+                    android.text.SpannableString ss = new android.text.SpannableString(fallback);
+                    org.telegram.ui.Components.AnimatedEmojiSpan span = new org.telegram.ui.Components.AnimatedEmojiSpan(documentId, 1.0f, bioEdit.editText.getPaint().getFontMetricsInt());
+                    span.local = true;
+                    ss.setSpan(span, 0, ss.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    android.text.Editable editable = bioEdit.editText.getText();
+                    int pos = Math.max(0, bioEdit.editText.getSelectionStart());
+                    if (editable != null) {
+                        editable.insert(pos, ss);
+                    }
+                    checkDone(true);
+                }
+                if (popup[0] != null) {
+                    popup[0].dismiss();
+                }
+            }
+        };
+        popup[0] = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow(picker, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        popup[0].showAsDropDown(anchor);
+    }
+
+    private void openVayuLocalStatusPicker(View anchor) {
+        if (getContext() == null) {
+            return;
+        }
+        final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
+        SelectAnimatedEmojiDialog picker = new SelectAnimatedEmojiDialog(this, getContext(), true, 0, SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS, true, getResourceProvider(), 16) {
+            @Override
+            protected void onEmojiSelected(View emojiView, Long documentId, TLRPC.Document document, org.telegram.tgnet.tl.TL_stars.TL_starGiftUnique gift, Integer until) {
+                com.barbarik.vayu.emoji.VayuCustomEmojiHelper.saveLocalEmojiStatus(documentId != null ? documentId : 0L);
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
+                if (listView != null) {
+                    listView.adapter.update(true);
+                }
+                BulletinFactory.of(UserInfoActivity.this).createSimpleBulletin(R.raw.contact_check, documentId != null && documentId > 0L ? "Local emoji status updated" : "Local emoji status cleared").show();
+                if (popup[0] != null) {
+                    popup[0].dismiss();
+                }
+            }
+        };
+        popup[0] = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow(picker, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        popup[0].showAsDropDown(anchor);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -676,7 +740,14 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
 
         firstNameEdit.setText(currentFirstName = user.first_name);
         lastNameEdit.setText(currentLastName = user.last_name);
-        bioEdit.setText(currentBio = userFull.about);
+        if (userFull.about != null && com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled()) {
+            android.text.SpannableStringBuilder bioSb = new android.text.SpannableStringBuilder(userFull.about);
+            com.barbarik.vayu.emoji.VayuCustomEmojiHelper.applyBioCustomEmojisToEditable(bioSb, bioEdit.editText.getPaint().getFontMetricsInt());
+            bioEdit.setText(bioSb);
+            currentBio = userFull.about;
+        } else {
+            bioEdit.setText(currentBio = userFull.about);
+        }
         birthday = currentBirthday = userFull.birthday;
         if ((userFull.flags2 & 64) != 0) {
             currentChannel = userFull.personal_channel_id;
@@ -707,7 +778,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         return (
             !TextUtils.equals(currentFirstName == null ? "" : currentFirstName, firstNameEdit.getText().toString()) ||
             !TextUtils.equals(currentLastName == null ? "" : currentLastName, lastNameEdit.getText().toString()) ||
-            !TextUtils.equals(currentBio == null ? "" : currentBio, bioEdit.getText().toString()) ||
+            !TextUtils.equals(currentBio == null ? "" : currentBio, com.barbarik.vayu.emoji.VayuCustomEmojiHelper.encodeBioSpans(bioEdit.getText())) ||
             !birthdaysEqual(currentBirthday, birthday) ||
             currentChannel != (channel != null ? channel.id : 0)
         );
@@ -746,7 +817,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             (
                 !TextUtils.equals(currentFirstName, firstNameEdit.getText().toString()) ||
                 !TextUtils.equals(currentLastName, lastNameEdit.getText().toString()) ||
-                !TextUtils.equals(currentBio, bioEdit.getText().toString())
+                !TextUtils.equals(currentBio, com.barbarik.vayu.emoji.VayuCustomEmojiHelper.encodeBioSpans(bioEdit.getText()))
             )
         ) {
             TL_account.updateProfile req1 = new TL_account.updateProfile();
@@ -758,7 +829,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             req1.last_name = user.last_name = lastNameEdit.getText().toString();
 
             req1.flags |= 4;
-            req1.about = userFull.about = bioEdit.getText().toString();
+            req1.about = userFull.about = com.barbarik.vayu.emoji.VayuCustomEmojiHelper.encodeBioSpans(bioEdit.getText());
             userFull.flags = TextUtils.isEmpty(userFull.about) ? (userFull.flags & ~2) : (userFull.flags | 2);
 
             requests.add(req1);

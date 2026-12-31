@@ -121,6 +121,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
 
         items.add(UItem.asHeader("About Vayu"))
         items.add(uButton(PreferenceItem.SOURCE_CODE, "Vayu", R.drawable.msg_info, "GitHub", showDivider = true, linkAlias = "sourceCode"))
+        items.add(uButton(PreferenceItem.CHANNEL, "Channel", R.drawable.msg_channel, "@" + com.barbarik.vayu.config.VayuConfig.CHANNEL_USERNAME, showDivider = true, linkAlias = "channel"))
         items.add(uButton(PreferenceItem.CROWDIN, "Website", R.drawable.msg_link, "vayu.barbarik.dev", showDivider = true, linkAlias = "website"))
         items.add(uButton(PreferenceItem.LEGAL, "Legal & Open Source Licenses", R.drawable.msg_policy, "GPLv3", showDivider = false, linkAlias = "legal"))
         val ctx = parentActivity ?: org.telegram.messenger.ApplicationLoader.applicationContext
@@ -220,7 +221,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         topInset + ActionBar.getCurrentActionBarHeight() - AndroidUtilities.dp(20f)
 
     private companion object {
-        const val CHANNEL_USERNAME = ""
+        const val CHANNEL_USERNAME = "vayugramofficial"
         const val FORUM_USERNAME = ""
         const val COMMUNITY_SOURCE_USERNAME = ""
     }

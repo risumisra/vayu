@@ -8302,6 +8302,7 @@ public class MessageObject {
         if (entities == null) {
             return spannable;
         }
+        entities = com.barbarik.vayu.emoji.VayuCustomEmojiHelper.decodedCopy(entities);
         int limitCount = (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH ? 100 : 50) - minusLimit;
         Emoji.EmojiSpan[] emojiSpans = spannable.getSpans(0, spannable.length(), Emoji.EmojiSpan.class);
         for (int i = 0; i < entities.size(); ++i) {
@@ -8374,7 +8375,7 @@ public class MessageObject {
         }
 
         ArrayList<TextStyleSpan.TextStyleRun> runs = new ArrayList<>();
-        ArrayList<TLRPC.MessageEntity> entitiesCopy = new ArrayList<>(entities);
+        ArrayList<TLRPC.MessageEntity> entitiesCopy = com.barbarik.vayu.emoji.VayuCustomEmojiHelper.decodedCopy(new ArrayList<>(entities));
 
         Collections.sort(entitiesCopy, (o1, o2) -> {
             if (o1.offset > o2.offset) {

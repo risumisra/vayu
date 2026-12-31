@@ -1066,13 +1066,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                if (searchAnimationProgress < 0) {
+                if (searchAnimationProgress < 0 && vayuHeaderBlurView == null) {
                     drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint, true);
                 }
                 if (searchAnimationProgress > 0 && searchAnimationProgress < 1f) {
                     actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     if (searchIsShowed || !searchWasFullyShowed) {
-                    } else {
+                    } else if (vayuHeaderBlurView == null) {
                         blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                         drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
                     }
@@ -1085,7 +1085,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
-                } else {
+                } else if (vayuHeaderBlurView == null) {
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
                 }
@@ -4903,13 +4903,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         topBubblesFadeView.setColor(com.barbarik.vayu.theme.VayuThemes.isPureBlackActive() ? com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CANVAS : Theme.getColor(Theme.key_windowBackgroundWhite));
         contentView.addView(topBubblesFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.TOP));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            topBubblesFadeView.setVisibility(View.GONE);
             org.telegram.utils.glass.BaseFragmentSimpleGlass vayuSimpleGlass = getBaseSimpleGlass();
             vayuSimpleGlass.setViews(contentView, viewPages[0].listView, null, resourceProvider);
             vayuHeaderBlurView = new View(context);
             vayuHeaderBlurView.setBackground(vayuSimpleGlass.createActionBarFadeDrawable(vayuHeaderBlurView));
             vayuHeaderBlurView.setClickable(false);
             vayuHeaderBlurView.setFocusable(false);
-            int headerBlurHeight = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + dp(54);
+            int headerBlurHeight = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
             contentView.addView(vayuHeaderBlurView, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, headerBlurHeight, Gravity.TOP));
         }
 

@@ -989,7 +989,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                     } catch (Exception ignored) {}
                     ImageViewEmoji imageViewEmoji = (ImageViewEmoji) view;
-                    if (!imageViewEmoji.isDefaultReaction && !UserConfig.getInstance(currentAccount).isPremium()) {
+                    if (!imageViewEmoji.isDefaultReaction && !UserConfig.getInstance(currentAccount).isPremium() && !com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled()) {
                         TLRPC.Document document = imageViewEmoji.span.document;
                         if (document == null) {
                             document = AnimatedEmojiDrawable.findDocument(currentAccount, imageViewEmoji.span.documentId);
@@ -2675,7 +2675,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                     }
                     boolean lock = false;
                     if (type != TYPE_SET_REPLY_ICON && type != TYPE_SET_REPLY_ICON_BOTTOM && type != TYPE_CHAT_REACTIONS) {
-                        lock = !pack.free && !UserConfig.getInstance(currentAccount).isPremium();
+                        lock = !pack.free && !UserConfig.getInstance(currentAccount).isPremium() && !com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled();
                     }
                     header.setText(pack.set.title, lock);
                 } else {
@@ -2791,8 +2791,8 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 if (packIndex >= 0 && packIndex < packs.size()) {
                     EmojiView.EmojiPack pack = packs.get(packIndex);
                     if (pack != null) {
-                        button.set(pack.set.title, !pack.free && !UserConfig.getInstance(currentAccount).isPremium(), pack.installed, e -> {
-                            if (!pack.free && !UserConfig.getInstance(currentAccount).isPremium()) {
+                        button.set(pack.set.title, !pack.free && !UserConfig.getInstance(currentAccount).isPremium() && !com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled(), pack.installed, e -> {
+                            if (!pack.free && !UserConfig.getInstance(currentAccount).isPremium() && !com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled()) {
                                 BaseFragment fragment = LaunchActivity.getLastFragment();
                                 if (fragment != null) {
                                     fragment.showDialog(new PremiumFeatureBottomSheet(baseFragment, getContext(), currentAccount, PremiumPreviewFragment.PREMIUM_FEATURE_ANIMATED_EMOJI, false));
@@ -3731,7 +3731,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
             frozenEmojiPacks = new ArrayList<>(mediaDataController.getStickerSets(showStickers ? MediaDataController.TYPE_IMAGE : MediaDataController.TYPE_EMOJIPACKS));
         }
         ArrayList<TLRPC.TL_messages_stickerSet> installedEmojipacks = frozenEmojiPacks;
-        ArrayList<TLRPC.StickerSetCovered> featuredEmojiPacks = UserConfig.getInstance(UserConfig.selectedAccount).isPremium() || type == TYPE_AVATAR_CONSTRUCTOR ? new ArrayList<>(mediaDataController.getFeaturedEmojiSets()) : null;
+        ArrayList<TLRPC.StickerSetCovered> featuredEmojiPacks = (UserConfig.getInstance(UserConfig.selectedAccount).isPremium() || com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled() || type == TYPE_AVATAR_CONSTRUCTOR) ? new ArrayList<>(mediaDataController.getFeaturedEmojiSets()) : null;
 
         ArrayList<Long> prevRowHashCodes = new ArrayList<>(rowHashCodes);
         totalCount = 0;
@@ -3919,7 +3919,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 if (type == TYPE_EFFECTS) {
 
                 } else if (allRecentReactionsIsDefault) {
-                    if (UserConfig.getInstance(currentAccount).isPremium()) {
+                    if (UserConfig.getInstance(currentAccount).isPremium() || com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled()) {
                         popularSectionRow = totalCount++;
                         rowHashCodes.add(5L);
                     }

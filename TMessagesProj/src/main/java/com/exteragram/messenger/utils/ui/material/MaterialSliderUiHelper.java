@@ -84,6 +84,12 @@ public final class MaterialSliderUiHelper {
     }
 
     public static void applyColors(Slider slider, int activeColor, int inactiveColor) {
+        if (org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()
+                && (com.barbarik.vayu.theme.VayuThemes.isPureBlackActive()
+                || com.barbarik.vayu.config.VayuConfig.getThemeAccentPreset() == com.barbarik.vayu.config.VayuConfig.ACCENT_MONOCHROME)) {
+            activeColor = 0xFFFFFFFF;
+            inactiveColor = 0xFF27272A;
+        }
         if (!hasColor(slider.getTrackActiveTintList(), activeColor)) {
             slider.setTrackActiveTintList(ColorStateList.valueOf(activeColor));
         }

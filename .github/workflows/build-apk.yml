@@ -153,8 +153,9 @@ jobs:
           fi
           echo "=== AAPT2 DUMP BADGING ==="
           BADGING="$("$BT/aapt2" dump badging "$APK")"
-          echo "$BADGING" | grep -E '^(package:|minSdkVersion:|targetSdkVersion:|native-code:|application-label:)'
+          echo "$BADGING" | grep -E '^(package:|minSdkVersion:|targetSdkVersion:|native-code:|application-label:|application-icon-)'
           echo "$BADGING" | grep -q "name='com.barbarik.vayu'" || { echo "::error::Package name mismatch"; exit 1; }
+          echo "$BADGING" | grep -q "application-label:'Vayu'" || { echo "::error::Application label is not Vayu"; exit 1; }
           echo "$BADGING" | grep -q "native-code:.*'arm64-v8a'" || { echo "::error::Missing arm64-v8a native-code"; exit 1; }
 
           echo "=== RESOURCE & BRANDING AUDIT ==="
@@ -166,11 +167,11 @@ jobs:
 
           echo "=== VERIFY VERSION CODE STRICTLY INCREMENTED ==="
           PREV_CODE="$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
-          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73245 ]; then
-            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73245)"
+          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73265 ]; then
+            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73265)"
             exit 1
           fi
-          echo "OK: versionCode=$PREV_CODE > 73245"
+          echo "OK: versionCode=$PREV_CODE > 73265"
 
           echo "=== APKSIGNER VERIFY ==="
           SIGN_OUT="$("$BT/apksigner" verify --verbose --print-certs "$APK")"
@@ -200,6 +201,34 @@ jobs:
           if app_pos == -1:
               raise SystemExit("ERROR: missing <application> in merged manifest")
           app_txt = txt[app_pos:]
+
+          app_header_lines = []
+          app_indent = None
+          for ln in txt[app_pos:].splitlines():
+              if not app_header_lines:
+                  m_i = re.match(r'^(\s*)E: application ', ln)
+                  app_indent = len(m_i.group(1)) if m_i else 0
+                  app_header_lines.append(ln)
+              elif re.match(r'^\s*A: ', ln):
+                  app_header_lines.append(ln)
+              else:
+                  break
+          app_header = "\n".join(app_header_lines)
+          print("=== APPLICATION MANIFEST ATTRS ===")
+          for ln in app_header_lines:
+              if any(k in ln for k in ("android:label", "android:icon", "android:roundIcon", "android:name")):
+                  print(ln.strip())
+          m_label = re.search(r'android:label\([^)]*\)=(.+)', app_header)
+          if not m_label:
+              raise SystemExit("ERROR: <application> is missing android:label")
+          label_val = m_label.group(1).strip()
+          if "ApplicationLoader" in label_val:
+              raise SystemExit(f"ERROR: <application> label resolved to ApplicationLoader: {label_val}")
+          if not re.search(r'android:icon\([^)]*\)=@0x[0-9a-fA-F]+', app_header):
+              raise SystemExit("ERROR: <application> is missing resolved android:icon resource")
+          if not re.search(r'android:roundIcon\([^)]*\)=@0x[0-9a-fA-F]+', app_header):
+              raise SystemExit("ERROR: <application> is missing resolved android:roundIcon resource")
+          print(f"OK: <application> label={label_val}, icon & roundIcon resolved")
 
           bad_auth = []
           for m in re.finditer(r'android:authorities\([^)]*\)="([^"]+)"', app_txt):

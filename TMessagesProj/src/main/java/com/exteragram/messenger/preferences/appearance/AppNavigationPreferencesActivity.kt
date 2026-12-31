@@ -19,6 +19,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
 import androidx.core.content.ContextCompat
+import com.barbarik.vayu.config.VayuConfig
 import com.exteragram.messenger.*
 import com.exteragram.messenger.drawer.MainMenuItem
 import com.exteragram.messenger.drawer.ensureSettingsVisibility
@@ -64,7 +65,8 @@ class AppNavigationPreferencesActivity : BasePreferencesActivity() {
         PREDICTIVE_BACK_ANIMATION,
         TRANSITION_ANIMATION,
         TABLET_MODE,
-        HIDE_NAVIGATION_BAR_LABELS;
+        HIDE_NAVIGATION_BAR_LABELS,
+        BOTTOM_TAB_SHOW_CONTACTS;
 
         companion object {
             private const val BASE_ID = 150
@@ -200,6 +202,8 @@ class AppNavigationPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asHeader(getString(R.string.General)))
         items.add(uButton(AppNavigationItem.TABLET_MODE.id, getString(R.string.TabletMode), value = tabletModeOptions[tabletMode], linkAlias = "tabletMode"))
         items.add(uButton(AppNavigationItem.BOTTOM_NAVIGATION_BAR_MODE.id, getString(R.string.BottomNavigationBarMode), value = bottomNavigationModes[getMode()], linkAlias = "bottomNavigationBarMode"))
+        items.addIf(visible(), uButton(AppNavigationItem.HIDE_NAVIGATION_BAR_LABELS.id, "Bottom Pill Bar Style", value = VayuConfig.getBottomTabDisplayModeLabel(VayuConfig.getBottomTabDisplayMode()), linkAlias = "bottomPillBarStyle"))
+        items.addIf(visible(), uCheck(AppNavigationItem.BOTTOM_TAB_SHOW_CONTACTS.id, "Show Contacts Tab", userConfig.showContactsTab, linkAlias = "bottomTabShowContacts"))
         items.add(uButton(AppNavigationItem.TRANSITION_ANIMATION.id, getString(R.string.TransitionAnimation), value = transitionAnimations[transitionAnimation.ordinal], linkAlias = "transitionAnimation"))
         items.add(UItem.asShadow(getString(R.string.TransitionAnimationInfo)))
 
@@ -323,8 +327,19 @@ class AppNavigationPreferencesActivity : BasePreferencesActivity() {
                         parentLayout.rebuildFragments(0)
                     }
                 AppNavigationItem.HIDE_NAVIGATION_BAR_LABELS -> {
-                    toggleBooleanSettingAndRefresh(item) { hideNavigationBarLabels = it }
-                    parentLayout.rebuildFragments(0)
+                    val opts = arrayOf<CharSequence>("Icons & Text", "Icons Only", "Text Only")
+                    showListDialog(item, opts, "Bottom Pill Bar Style", VayuConfig.getBottomTabDisplayMode()) { i ->
+                        VayuConfig.setBottomTabDisplayMode(i)
+                        hideNavigationBarLabels = (i == VayuConfig.BOTTOM_TAB_MODE_ICONS_ONLY)
+                        notificationCenter.postNotificationName(NotificationCenter.mainUserInfoChanged)
+                        parentLayout.rebuildFragments(0)
+                    }
+                }
+                AppNavigationItem.BOTTOM_TAB_SHOW_CONTACTS -> {
+                    val next = !userConfig.showContactsTab
+                    userConfig.setShowContactsTab(this, next)
+                    item.setChecked(next)
+                    listView.adapter?.update(true)
                 }
                 AppNavigationItem.TRANSITION_ANIMATION ->
                     showListDialog(item, transitionAnimations, getString(R.string.TransitionAnimation), transitionAnimation.ordinal) { i ->

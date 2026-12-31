@@ -28,6 +28,10 @@ public final class VayuConfig {
     public static final int PLAIN_FONTS_SCOPE_EVERYWHERE = 0;
     public static final int PLAIN_FONTS_SCOPE_CHAT_TAB_ONLY = 1;
 
+    public static final int BOTTOM_TAB_MODE_ICONS_AND_TEXT = 0;
+    public static final int BOTTOM_TAB_MODE_ICONS_ONLY = 1;
+    public static final int BOTTOM_TAB_MODE_TEXT_ONLY = 2;
+
     public static final int ACCENT_MONOCHROME = 0;
     public static final int ACCENT_TEAL = 1;
     public static final int ACCENT_SLATE = 2;
@@ -39,7 +43,9 @@ public final class VayuConfig {
     public static final String RELEASES_API_URL = "https://api.github.com/repos/risumisra/vayu/releases/latest";
     public static final String ISSUES_URL = "https://github.com/risumisra/vayu/issues";
     public static final String LICENSE_URL = "https://github.com/risumisra/vayu/blob/main/LICENSE";
-    public static final String TELEGRAM_CHANNEL_URL = "";
+    public static final String CHANNEL_USERNAME = "vayugramofficial";
+    public static final String CHANNEL_URL = "https://t.me/vayugramofficial";
+    public static final String TELEGRAM_CHANNEL_URL = CHANNEL_URL;
     public static final String SUPPORT_GROUP_URL = "";
 
     private static final String PREFS_NAME = "vayu_preferences";
@@ -536,10 +542,55 @@ public final class VayuConfig {
     }
 
     public static boolean isShowBottomTabLabelsEnabled() {
-        return getPrefs().getBoolean("show_bottom_tab_labels", true);
+        return getBottomTabDisplayMode() != BOTTOM_TAB_MODE_ICONS_ONLY;
     }
 
     public static void setShowBottomTabLabelsEnabled(boolean value) {
-        getPrefs().edit().putBoolean("show_bottom_tab_labels", value).apply();
+        setBottomTabDisplayMode(value ? BOTTOM_TAB_MODE_ICONS_AND_TEXT : BOTTOM_TAB_MODE_ICONS_ONLY);
+    }
+
+    public static int getBottomTabDisplayMode() {
+        if (getPrefs().contains("bottom_tab_display_mode")) {
+            int m = getPrefs().getInt("bottom_tab_display_mode", BOTTOM_TAB_MODE_ICONS_AND_TEXT);
+            if (m == BOTTOM_TAB_MODE_ICONS_ONLY || m == BOTTOM_TAB_MODE_TEXT_ONLY) {
+                return m;
+            }
+            return BOTTOM_TAB_MODE_ICONS_AND_TEXT;
+        }
+        return getPrefs().getBoolean("show_bottom_tab_labels", true) ? BOTTOM_TAB_MODE_ICONS_AND_TEXT : BOTTOM_TAB_MODE_ICONS_ONLY;
+    }
+
+    public static void setBottomTabDisplayMode(int mode) {
+        int clamped = (mode == BOTTOM_TAB_MODE_ICONS_ONLY || mode == BOTTOM_TAB_MODE_TEXT_ONLY) ? mode : BOTTOM_TAB_MODE_ICONS_AND_TEXT;
+        getPrefs().edit()
+                .putInt("bottom_tab_display_mode", clamped)
+                .putBoolean("show_bottom_tab_labels", clamped != BOTTOM_TAB_MODE_ICONS_ONLY)
+                .apply();
+    }
+
+    public static String getBottomTabDisplayModeLabel(int mode) {
+        if (mode == BOTTOM_TAB_MODE_ICONS_ONLY) {
+            return "Icons Only";
+        }
+        if (mode == BOTTOM_TAB_MODE_TEXT_ONLY) {
+            return "Text Only";
+        }
+        return "Icons & Text";
+    }
+
+    public static boolean isVayuCustomEmojisEnabled() {
+        return getPrefs().getBoolean("vayu_custom_emojis_enabled", true);
+    }
+
+    public static void setVayuCustomEmojisEnabled(boolean value) {
+        getPrefs().edit().putBoolean("vayu_custom_emojis_enabled", value).apply();
+    }
+
+    public static long getLocalEmojiStatusDocId() {
+        return getPrefs().getLong("local_emoji_status_doc_id", 0L);
+    }
+
+    public static void setLocalEmojiStatusDocId(long docId) {
+        getPrefs().edit().putLong("local_emoji_status_doc_id", Math.max(0L, docId)).apply();
     }
 }

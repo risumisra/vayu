@@ -72,6 +72,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
     private StaticLayout textLayout;
+    private org.telegram.ui.Components.AnimatedEmojiSpan.EmojiGroupedSpans animatedEmojiSpans;
     private String oldText;
     private int textX;
     private int textY;
@@ -326,6 +327,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             if (firstThreeLinesLayout == null || !shouldExpand) {
                 if (textLayout != null) {
                     textLayout.draw(canvas);
+                    org.telegram.ui.Components.AnimatedEmojiSpan.drawAnimatedEmojis(canvas, textLayout, animatedEmojiSpans, 0, null, 0, 0, 0, 1f);
                 }
             } else {
                 firstThreeLinesLayout.draw(canvas);
@@ -396,6 +398,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         stringBuilder = new SpannableStringBuilder(oldText);
         accessibilityText = null;
         MessageObject.addLinks(false, stringBuilder, false, false, !parseLinks);
+        com.barbarik.vayu.emoji.VayuCustomEmojiHelper.applyBioCustomEmojis(stringBuilder, Theme.profile_aboutTextPaint.getFontMetricsInt());
         Emoji.replaceEmoji(stringBuilder, Theme.profile_aboutTextPaint.getFontMetricsInt(), false);
         if (lastMaxWidth <= 0) {
             lastMaxWidth = AndroidUtilities.displaySize.x - dp(18 + 18);
@@ -412,6 +415,14 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         needDivider = divider;
         if (wasValueVisibility != valueTextView.getVisibility()) {
             checkTextLayout(lastMaxWidth, true);
+        }
+        if (textLayout != null) {
+            animatedEmojiSpans = org.telegram.ui.Components.AnimatedEmojiSpan.update(
+                org.telegram.ui.Components.AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES,
+                this,
+                animatedEmojiSpans,
+                textLayout
+            );
         }
         requestLayout();
     }
@@ -864,6 +875,25 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
     public void setMoreButtonDisabled(boolean moreButtonDisabled) {
         this.moreButtonDisabled = moreButtonDisabled;
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (textLayout != null) {
+            animatedEmojiSpans = org.telegram.ui.Components.AnimatedEmojiSpan.update(
+                org.telegram.ui.Components.AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES,
+                this,
+                animatedEmojiSpans,
+                textLayout
+            );
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        org.telegram.ui.Components.AnimatedEmojiSpan.release(this, animatedEmojiSpans);
     }
 
     @Override

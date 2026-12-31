@@ -4620,7 +4620,7 @@ public class MediaDataController extends BaseController {
             }
             for (int a = 0; a < message.entities.size(); a++) {
                 final TLRPC.MessageEntity entity = message.entities.get(a);
-                if (entity instanceof TLRPC.TL_messageEntityUrl || entity instanceof TLRPC.TL_messageEntityTextUrl || entity instanceof TLRPC.TL_messageEntityEmail) {
+                if (entity instanceof TLRPC.TL_messageEntityUrl || (entity instanceof TLRPC.TL_messageEntityTextUrl && !com.barbarik.vayu.emoji.VayuCustomEmojiHelper.isVayuEmojiUrl(entity.url)) || entity instanceof TLRPC.TL_messageEntityEmail) {
                     return MEDIA_URL;
                 }
             }
@@ -7224,6 +7224,7 @@ public class MediaDataController extends BaseController {
         if (!(messageText instanceof Spannable) || entities == null) {
             return;
         }
+        entities = com.barbarik.vayu.emoji.VayuCustomEmojiHelper.decodedCopy(entities);
         Spannable spannable = (Spannable) messageText;
         AnimatedEmojiSpan[] emojiSpans = spannable.getSpans(0, spannable.length(), AnimatedEmojiSpan.class);
         for (int j = 0; j < emojiSpans.length; ++j) {
@@ -7325,6 +7326,9 @@ public class MediaDataController extends BaseController {
             } else {
                 newRun.flags = TextStyleSpan.FLAG_STYLE_URL;
                 newRun.urlEntity = entity;
+            }
+            if (entity instanceof TLRPC.TL_messageEntityTextUrl && com.barbarik.vayu.emoji.VayuCustomEmojiHelper.isVayuEmojiUrl(entity.url)) {
+                continue;
             }
             if (entity instanceof TLRPC.TL_messageEntityTextUrl) {
                 newRun.flags |= TextStyleSpan.FLAG_STYLE_TEXT_URL;
@@ -7442,6 +7446,9 @@ public class MediaDataController extends BaseController {
             } else {
                 newRun.flags = TextStyleSpan.FLAG_STYLE_URL;
                 newRun.urlEntity = entity;
+            }
+            if (entity instanceof TLRPC.TL_messageEntityTextUrl && com.barbarik.vayu.emoji.VayuCustomEmojiHelper.isVayuEmojiUrl(entity.url)) {
+                continue;
             }
             if (entity instanceof TLRPC.TL_messageEntityTextUrl) {
                 newRun.flags |= TextStyleSpan.FLAG_STYLE_TEXT_URL;

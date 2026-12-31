@@ -72,6 +72,7 @@ public class AvatarCornersPreviewCell extends FrameLayout implements CustomPrefe
 
     private boolean loadingChannel;
     private boolean loadingMessages;
+    private boolean channelResolved;
 
     private AnimatedFloat channelLoadingAlpha;
     private AnimatedFloat messagesLoadingAlpha;
@@ -79,8 +80,10 @@ public class AvatarCornersPreviewCell extends FrameLayout implements CustomPrefe
     private Paint mockPaint;
     private Paint brightMockPaint;
 
-    private static final long EXTERAGRAM_ID = 1571726392;
-    private static final String EXTERAGRAM_USERNAME = "exteraGram";
+    private static final String VAYU_CHANNEL_USERNAME = com.barbarik.vayu.config.VayuConfig.CHANNEL_USERNAME;
+    private android.widget.LinearLayout vayuFallbackView;
+    private android.widget.ImageView vayuFallbackAvatar;
+    private android.graphics.drawable.GradientDrawable vayuFallbackAvatarBg;
 
     public AvatarCornersPreviewCell(Context context, BaseFragment fragment, Theme.ResourcesProvider resourcesProvider, int mode) {
         super(context);
@@ -104,7 +107,7 @@ public class AvatarCornersPreviewCell extends FrameLayout implements CustomPrefe
         };
         if (currentMode == Mode.REAL) {
             ScaleStateListAnimator.apply(preview, 0.03f, 1.5f);
-            preview.setOnClickListener(v -> messagesController.openByUserName(EXTERAGRAM_USERNAME, fragment, 1));
+            preview.setOnClickListener(v -> messagesController.openByUserName(VAYU_CHANNEL_USERNAME, fragment, 1));
         }
         preview.setWillNotDraw(false);
         preview.setBackground(new PreviewBackgroundDrawable());
@@ -117,6 +120,12 @@ public class AvatarCornersPreviewCell extends FrameLayout implements CustomPrefe
             if (dialogCell != null) {
                 dialogCell.update(0);
             }
+            if (vayuFallbackAvatarBg != null) {
+                vayuFallbackAvatarBg.setCornerRadius(ExteraConfig.getAvatarCorners(56));
+                if (vayuFallbackAvatar != null) {
+                    vayuFallbackAvatar.invalidate();
+                }
+            }
             fragment.getParentLayout().rebuildFragments(0);
         }, startCornersSize, endCornersSize, LocaleController.getString(R.string.AvatarCorners), LocaleController.getString(R.string.CropSquare), LocaleController.getString(R.string.PaintCircle));
         seekBar.setProgress(ExteraConfig.getAvatarCorners());
@@ -124,7 +133,39 @@ public class AvatarCornersPreviewCell extends FrameLayout implements CustomPrefe
 
         if (currentMode == Mode.REAL) {
             initRealMode(context, resourcesProvider, currentAccount, messagesController);
+            vayuFallbackView = new android.widget.LinearLayout(context);
+            vayuFallbackView.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            vayuFallbackView.setGravity(Gravity.CENTER_VERTICAL);
+            vayuFallbackView.setPadding(dp(15), dp(12), dp(15), dp(12));
+            vayuFallbackAvatar = new android.widget.ImageView(context);
+            vayuFallbackAvatarBg = new android.graphics.drawable.GradientDrawable();
+            vayuFallbackAvatarBg.setColor(0xFF111114);
+            vayuFallbackAvatarBg.setCornerRadius(ExteraConfig.getAvatarCorners(56));
+            vayuFallbackAvatar.setBackground(vayuFallbackAvatarBg);
+            vayuFallbackAvatar.setImageResource(R.drawable.ic_monochrome);
+            vayuFallbackAvatar.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            vayuFallbackView.addView(vayuFallbackAvatar, LayoutHelper.createLinear(56, 56));
+            android.widget.LinearLayout textCol = new android.widget.LinearLayout(context);
+            textCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+            textCol.setPadding(dp(12), 0, 0, 0);
+            android.widget.TextView titleTv = new android.widget.TextView(context);
+            titleTv.setText("Vayu");
+            titleTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16);
+            titleTv.setTypeface(AndroidUtilities.bold());
+            titleTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            android.widget.TextView subTv = new android.widget.TextView(context);
+            subTv.setText("@" + VAYU_CHANNEL_USERNAME + " \u2022 Official updates and releases");
+            subTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
+            subTv.setSingleLine(true);
+            subTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            subTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            textCol.addView(titleTv);
+            textCol.addView(subTv);
+            vayuFallbackView.addView(textCol, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            preview.addView(vayuFallbackView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
             preview.addView(dialogCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 3, 0, 4));
+            vayuFallbackView.setVisibility(channelResolved ? GONE : VISIBLE);
+            dialogCell.setVisibility(channelResolved ? VISIBLE : GONE);
         } else {
             initMockMode();
             preview.setMinimumHeight(dp(83));
@@ -162,17 +203,31 @@ public class AvatarCornersPreviewCell extends FrameLayout implements CustomPrefe
         dialogCell.avatarStart = 15;
         dialogCell.messagePaddingStart = 83;
 
-        if (messagesController.getChat(EXTERAGRAM_ID) != null) {
-            setDialogId(EXTERAGRAM_ID);
-        } else {
-            loadingChannel = true;
-            loadingMessages = true;
-            messagesController.getUserNameResolver().resolve(EXTERAGRAM_USERNAME, id -> {
-                loadingChannel = false;
-                if (id != null) setDialogId(-id);
-                invalidate();
-            });
-        }
+        loadingChannel = true;
+        loadingMessages = true;
+        messagesController.getUserNameResolver().resolve(VAYU_CHANNEL_USERNAME, id -> {
+            loadingChannel = false;
+            if (id != null && id != 0) {
+                channelResolved = true;
+                if (vayuFallbackView != null) {
+                    vayuFallbackView.setVisibility(GONE);
+                }
+                if (dialogCell != null) {
+                    dialogCell.setVisibility(VISIBLE);
+                }
+                setDialogId(-id);
+            } else {
+                channelResolved = false;
+                loadingMessages = false;
+                if (vayuFallbackView != null) {
+                    vayuFallbackView.setVisibility(VISIBLE);
+                }
+                if (dialogCell != null) {
+                    dialogCell.setVisibility(GONE);
+                }
+            }
+            invalidate();
+        });
     }
 
     private void initMockMode() {

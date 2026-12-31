@@ -109,6 +109,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_ABOUT_LEGAL = 47;
     private static final int ID_SHOW_BOTTOM_TAB_LABELS = 48;
     private static final int ID_SHOW_CONTACTS_TAB = 49;
+    private static final int ID_VAYU_CUSTOM_EMOJIS = 50;
 
     private static final class Row {
         final int id;
@@ -247,9 +248,10 @@ public final class VayuPreferencesActivity extends BaseFragment {
 
         rows.add(new Row(0, TYPE_HEADER, "Productivity", null, false, false));
         rows.add(new Row(ID_RICH_FORMATTING, TYPE_CHECK, "Rich Formatting Without Premium", null, VayuConfig.isRichMarkdownFormattingEnabled(), true));
+        rows.add(new Row(ID_VAYU_CUSTOM_EMOJIS, TYPE_CHECK, "Vayu Custom Emojis", null, VayuConfig.isVayuCustomEmojisEnabled(), true));
         rows.add(new Row(ID_ANALYTICS, TYPE_SETTINGS, "Offline Chat Analytics", "Local SQLite", false, true));
         rows.add(new Row(ID_MEMORY_EVICTION, TYPE_CHECK, "Idle Chat Memory Eviction", null, VayuConfig.isMemoryEvictionEnabled(), false));
-        rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
+        rows.add(new Row(0, TYPE_INFO, "Use custom emojis inline in chats and profiles without Premium. Animated for Vayu users; standard emoji fallback on official Telegram.", null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "Appearance", null, false, false));
         if (PluginsController.isPluginEngineSupported()) {
@@ -257,7 +259,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         }
         rows.add(new Row(ID_THEME_MODE, TYPE_SETTINGS, "Theme Mode", VayuThemes.getThemeModeLabel(VayuConfig.getThemeMode()), false, true));
         rows.add(new Row(ID_ACCENT, TYPE_SETTINGS, "Theme Accent Preset", VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()), false, true));
-        rows.add(new Row(ID_SHOW_BOTTOM_TAB_LABELS, TYPE_CHECK, "Show Bottom Tab Labels", null, VayuConfig.isShowBottomTabLabelsEnabled(), true));
+        rows.add(new Row(ID_SHOW_BOTTOM_TAB_LABELS, TYPE_SETTINGS, "Bottom Pill Bar Style", VayuConfig.getBottomTabDisplayModeLabel(VayuConfig.getBottomTabDisplayMode()), false, true));
         rows.add(new Row(ID_SHOW_CONTACTS_TAB, TYPE_CHECK, "Show Contacts Tab", null, UserConfig.getInstance(currentAccount).showContactsTab, true));
         rows.add(new Row(ID_SEND_FLY, TYPE_CHECK, "Send-Message Fly Animation", null, VayuConfig.isSendFlyAnimationEnabled(), true));
         rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, false));
@@ -282,7 +284,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         boolean hasGroup = !VayuConfig.SUPPORT_GROUP_URL.isEmpty();
         rows.add(new Row(ID_ABOUT_LEGAL, TYPE_SETTINGS, "Legal & Open Source Licenses", "GPLv3", false, hasChannel || hasGroup));
         if (hasChannel) {
-            rows.add(new Row(ID_ABOUT_CHANNEL, TYPE_SETTINGS, "Official Channel", "", false, hasGroup));
+            rows.add(new Row(ID_ABOUT_CHANNEL, TYPE_SETTINGS, "Channel", "@" + VayuConfig.CHANNEL_USERNAME, false, hasGroup));
         }
         if (hasGroup) {
             rows.add(new Row(ID_ABOUT_GROUP, TYPE_SETTINGS, "Support Group", "", false, false));
@@ -508,6 +510,14 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 }
                 break;
             }
+            case ID_VAYU_CUSTOM_EMOJIS: {
+                boolean next = !VayuConfig.isVayuCustomEmojisEnabled();
+                VayuConfig.setVayuCustomEmojisEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
             case ID_ANALYTICS:
                 ChatAnalyticsSheet.show(context, 0L, "All Chats");
                 break;
@@ -529,16 +539,19 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 showAccentPicker(context);
                 break;
             case ID_SHOW_BOTTOM_TAB_LABELS: {
-                boolean next = !VayuConfig.isShowBottomTabLabelsEnabled();
-                VayuConfig.setShowBottomTabLabelsEnabled(next);
-                ExteraConfig.setHideNavigationBarLabels(!next);
-                if (view instanceof TextCheckCell) {
-                    ((TextCheckCell) view).setChecked(next);
-                }
-                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
-                if (parentLayout != null) {
-                    parentLayout.rebuildFragments(0);
-                }
+                CharSequence[] opts = {"Icons & Text", "Icons Only", "Text Only"};
+                new AlertDialog.Builder(context)
+                        .setTitle("Bottom Pill Bar Style")
+                        .setItems(opts, (d, which) -> {
+                            VayuConfig.setBottomTabDisplayMode(which);
+                            ExteraConfig.setHideNavigationBarLabels(which == VayuConfig.BOTTOM_TAB_MODE_ICONS_ONLY);
+                            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                            if (parentLayout != null) {
+                                parentLayout.rebuildFragments(0);
+                            }
+                            rebuildRows();
+                        })
+                        .show();
                 break;
             }
             case ID_SHOW_CONTACTS_TAB: {

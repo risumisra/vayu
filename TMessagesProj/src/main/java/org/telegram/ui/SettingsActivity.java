@@ -1277,7 +1277,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             } else {
                 botDrawable.set((Drawable) null, false);
             }
-            final Long emojiStatusId = UserObject.getEmojiStatusDocumentId(user);
+            final long localStatusId = com.barbarik.vayu.emoji.VayuCustomEmojiHelper.getLocalEmojiStatusDocId();
+            final Long emojiStatusId = (UserObject.isUserSelf(user) && localStatusId > 0L) ? localStatusId : UserObject.getEmojiStatusDocumentId(user);
             emojiStatusDrawable.setColor(Theme.getColor(Theme.key_profile_verifiedBackground, resourcesProvider));
             if (emojiStatusId != null) {
                 emojiStatusDrawable.set(emojiStatusId, false);

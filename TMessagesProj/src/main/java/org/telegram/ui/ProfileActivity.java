@@ -7443,7 +7443,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     emojiStatus = status;
                 }
                 emojiStatusGiftId = gift != null ? gift.id : null;
-                getMessagesController().updateEmojiStatus(currentChat == null ? 0 : -currentChat.id, emojiStatus, gift);
+                boolean localStatusOnly = !UserConfig.getInstance(currentAccount).isPremium() && currentChat == null && gift == null && com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled();
+                if (localStatusOnly) {
+                    com.barbarik.vayu.emoji.VayuCustomEmojiHelper.saveLocalEmojiStatus(documentId != null ? documentId : 0L);
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
+                } else {
+                    getMessagesController().updateEmojiStatus(currentChat == null ? 0 : -currentChat.id, emojiStatus, gift);
+                }
                 if (emojiStatusDrawable != null) {
                     if (documentId == null && currentChat == null) {
                         emojiStatusDrawable.set(getPremiumCrossfadeDrawable(), true);
@@ -12457,7 +12463,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 Drawable rightDrawable1 = null;
                 Drawable rightDrawable2 = null;
 
-                boolean hasStatus = !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0;
+                TLRPC.EmojiStatus effectiveEmojiStatus = UserObject.isUserSelf(user) ? com.barbarik.vayu.emoji.VayuCustomEmojiHelper.getLocalEmojiStatusOrFallback(user.emoji_status) : user.emoji_status;
+                boolean hasStatus = !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(effectiveEmojiStatus) != 0;
                 boolean isPremium = getMessagesController().isPremiumUser(user);
 
                 ArrayList<Drawable> statusIcons = new ArrayList<>();
@@ -12478,7 +12485,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 if (hasStatus) {
-                    rightDrawable1 = getEmojiStatusDrawable(user.emoji_status, true, true);
+                    rightDrawable1 = getEmojiStatusDrawable(effectiveEmojiStatus, true, true);
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
 
                     if (!statusIcons.isEmpty()) {
@@ -12524,7 +12531,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (rightIconIsStatus || rightIconIsPremium) {
                     nameTextView.setRightDrawableOutside(true);
                 }
-                if (user.self && getMessagesController().isPremiumUser(user)) {
+                if (user.self && (getMessagesController().isPremiumUser(user) || com.barbarik.vayu.config.VayuConfig.isVayuCustomEmojisEnabled())) {
                     nameTextView.setRightDrawableOnClick(v -> {
                         showStatusSelect();
                     });

@@ -35,6 +35,8 @@ import android.view.View;
 import androidx.annotation.DrawableRes;
 import androidx.core.content.ContextCompat;
 
+import com.barbarik.vayu.config.VayuConfig;
+import com.barbarik.vayu.emoji.VayuCustomEmojiHelper;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.utils.network.RemoteUtils;
 import com.exteragram.messenger.utils.ui.ColorRectSpan;
@@ -270,7 +272,7 @@ public class LocaleUtils {
         try {
             return ApplicationLoader.applicationContext.getString(R.string.exteraAppName);
         } catch (Exception e) {
-            return "exteraGram";
+            return "Vayu";
         }
     }
 
@@ -369,18 +371,22 @@ public class LocaleUtils {
             if (!(entities.get(i) instanceof TLRPC.TL_messageEntityTextUrl urlEntity)) {
                 continue;
             }
-            if (urlEntity.url == null || !urlEntity.url.startsWith(CUSTOM_EMOJI_PREFIX)) {
+            long docId = VayuCustomEmojiHelper.extractDocumentId(urlEntity.url);
+            if (docId > 0L) {
+                if (!VayuConfig.isVayuCustomEmojisEnabled()) {
+                    continue;
+                }
+            } else if (urlEntity.url != null && urlEntity.url.startsWith(CUSTOM_EMOJI_PREFIX)) {
+                try {
+                    docId = Long.parseLong(urlEntity.url.substring(CUSTOM_EMOJI_PREFIX.length()));
+                } catch (NumberFormatException e) {
+                    FileLog.e("Failed to parse custom emoji id: " + urlEntity.url, e);
+                    continue;
+                }
+            } else {
                 continue;
             }
             if (urlEntity.offset < 0 || urlEntity.length <= 0 || urlEntity.offset + urlEntity.length > messageText.length()) {
-                continue;
-            }
-
-            long docId;
-            try {
-                docId = Long.parseLong(urlEntity.url.substring(CUSTOM_EMOJI_PREFIX.length()));
-            } catch (NumberFormatException e) {
-                FileLog.e("Failed to parse custom emoji id: " + urlEntity.url, e);
                 continue;
             }
 
@@ -414,7 +420,7 @@ public class LocaleUtils {
         for (int i = 0; i < message.entities.size(); i++) {
             TLRPC.MessageEntity entity = message.entities.get(i);
             if (entity instanceof TLRPC.TL_messageEntityTextUrl urlEntity) {
-                if (urlEntity.url == null || !urlEntity.url.startsWith(CUSTOM_EMOJI_PREFIX)) {
+                if (urlEntity.url == null || (!urlEntity.url.startsWith(CUSTOM_EMOJI_PREFIX) && !VayuCustomEmojiHelper.isVayuEmojiUrl(urlEntity.url))) {
                     return false;
                 }
                 hasEmojiLink = true;
@@ -502,7 +508,7 @@ public class LocaleUtils {
         TLRPC.TL_messageEntityTextUrl entity = new TLRPC.TL_messageEntityTextUrl();
         entity.offset = emoji.offset;
         entity.length = emoji.length;
-        entity.url = CUSTOM_EMOJI_PREFIX + emoji.document_id;
+        entity.url = VayuCustomEmojiHelper.URL_PREFIX + emoji.document_id;
         return entity;
     }
 
@@ -511,7 +517,7 @@ public class LocaleUtils {
     }
 
     public static boolean canUseLocalPremiumEmojis(int account) {
-        return RemoteUtils.getBooleanConfigValue(RemoteUtils.LOCAL_PREMIUM_EMOJIS, false) && !UserConfig.getInstance(account).isPremium();
+        return VayuConfig.isVayuCustomEmojisEnabled() && !UserConfig.getInstance(account).isPremium();
     }
 
     public static Spannable createCopySpan(BaseFragment fragment) {
