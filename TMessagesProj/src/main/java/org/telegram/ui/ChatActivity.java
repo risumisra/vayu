@@ -49911,7 +49911,7 @@ public class ChatActivity extends BaseFragment implements
                     icons.add(R.drawable.msg_viewintopic);
                 }
                 if (type == 2) {
-                    if (com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(selectedObject)) {
+                    if (com.barbarik.vayu.config.VayuConfig.isQuietViewOnceEnabled() && com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(selectedObject)) {
                         items.add("Save Quietly");
                         options.add(9910);
                         icons.add(R.drawable.msg_download);
@@ -49995,7 +49995,7 @@ public class ChatActivity extends BaseFragment implements
                         icons.add(R.drawable.msg_gif);
                     }
                 } else if (type == 4) {
-                    if (com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(selectedObject)) {
+                    if (com.barbarik.vayu.config.VayuConfig.isQuietViewOnceEnabled() && com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(selectedObject)) {
                         items.add("Save Quietly");
                         options.add(9910);
                         icons.add(R.drawable.msg_download);

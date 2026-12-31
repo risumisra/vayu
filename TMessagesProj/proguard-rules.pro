@@ -143,6 +143,7 @@
 
 -keep class org.telegram.messenger.GcmPushListenerService { *; }
 -keep class com.barbarik.vayu.updater.VayuFileProvider { <init>(); }
+-keep class com.barbarik.vayu.stats.VayuStatsClient { public static void reportIfDue(android.content.Context); }
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }

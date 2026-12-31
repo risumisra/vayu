@@ -109,6 +109,10 @@ android {
         buildConfigField 'int', 'APP_ID', localProperties.getProperty("APP_ID", "0")
         buildConfigField 'String', 'APP_HASH', localProperties.getProperty("APP_HASH", '""')
         buildConfigField 'boolean', 'DEBUG_PRIVATE_VERSION', 'false'
+        def vayuStatsEndpoint = (project.hasProperty("VAYU_STATS_ENDPOINT") ? project.property("VAYU_STATS_ENDPOINT").toString() : localProperties.getProperty("VAYU_STATS_ENDPOINT", "")).replace("\\", "\\\\").replace("\"", "\\\"")
+        def vayuStatsToken = (project.hasProperty("VAYU_STATS_TOKEN") ? project.property("VAYU_STATS_TOKEN").toString() : localProperties.getProperty("VAYU_STATS_TOKEN", "")).replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField 'String', 'VAYU_STATS_ENDPOINT', "\"${vayuStatsEndpoint}\""
+        buildConfigField 'String', 'VAYU_STATS_TOKEN', "\"${vayuStatsToken}\""
 
         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
         resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API", "")

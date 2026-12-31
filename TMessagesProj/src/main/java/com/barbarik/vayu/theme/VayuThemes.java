@@ -91,6 +91,30 @@ public final class VayuThemes {
         return "Dark";
     }
 
+    private static void persistThemeChoice(Theme.ThemeInfo themeInfo, boolean isDark) {
+        if (themeInfo == null) {
+            return;
+        }
+        Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
+        SharedPreferences mainPrefs = org.telegram.messenger.MessagesController.getGlobalMainSettings();
+        SharedPreferences.Editor mainEd = mainPrefs.edit();
+        mainEd.putString("theme", themeInfo.getKey());
+        mainEd.putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE);
+        if (isDark) {
+            mainEd.putString("nighttheme", themeInfo.getKey());
+        }
+        mainEd.commit();
+
+        SharedPreferences themePrefs = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+        SharedPreferences.Editor themeEd = themePrefs.edit();
+        themeEd.putString("theme", themeInfo.getKey());
+        themeEd.putString(isDark ? "lastDarkTheme" : "lastDayTheme", themeInfo.getKey());
+        themeEd.putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE);
+        themeEd.commit();
+
+        Theme.saveAutoNightThemeConfig();
+    }
+
     public static void seedDefaultThemeIfNeeded() {
         if (VayuConfig.isDefaultThemeSeeded()) {
             return;
@@ -98,8 +122,6 @@ public final class VayuThemes {
         try {
             VayuConfig.setThemeMode(VayuConfig.THEME_MODE_PURE_BLACK);
             VayuConfig.setThemeAccentPreset(VayuConfig.ACCENT_MONOCHROME);
-            Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
-            Theme.saveAutoNightThemeConfig();
 
             Theme.ThemeInfo dark = Theme.getTheme("Night");
             if (dark == null || !dark.isDark()) {
@@ -116,14 +138,11 @@ public final class VayuThemes {
                 wp.intensity = 1f;
                 dark.setOverrideWallpaper(wp);
 
-                SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-                prefs.edit()
-                        .putString("theme", dark.getKey())
-                        .putString("lastDarkTheme", dark.getKey())
-                        .putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE)
-                        .apply();
+                persistThemeChoice(dark, true);
                 Theme.applyTheme(dark, true, false);
-                Theme.saveCurrentTheme(dark, true, false, false);
+                if (dark.pathToFile != null) {
+                    Theme.saveCurrentTheme(dark, true, false, false);
+                }
             }
             Theme.createCommonResources(ApplicationLoader.applicationContext);
             VayuConfig.setDefaultThemeSeeded(true);
@@ -134,26 +153,22 @@ public final class VayuThemes {
     public static void applyThemeMode(int mode) {
         VayuConfig.setThemeMode(mode);
         VayuConfig.setDefaultThemeSeeded(true);
-        Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
-        Theme.saveAutoNightThemeConfig();
-        SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+        SharedPreferences themePrefs = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
         if (mode == VayuConfig.THEME_MODE_LIGHT) {
-            String dayName = prefs.getString("lastDayTheme", "Blue");
+            String dayName = themePrefs.getString("lastDayTheme", "Blue");
             Theme.ThemeInfo day = Theme.getTheme(dayName);
             if (day == null || day.isDark()) {
                 day = Theme.getTheme("Blue");
             }
             if (day != null) {
-                prefs.edit()
-                        .putString("theme", day.getKey())
-                        .putString("lastDayTheme", day.getKey())
-                        .putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE)
-                        .apply();
-                Theme.saveCurrentTheme(day, true, false, false);
+                persistThemeChoice(day, false);
+                if (day.pathToFile != null) {
+                    Theme.saveCurrentTheme(day, true, false, false);
+                }
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, day, false, null, -1, false, null, null, null, true);
             }
         } else {
-            String darkName = prefs.getString("lastDarkTheme", "Night");
+            String darkName = themePrefs.getString("lastDarkTheme", "Night");
             Theme.ThemeInfo dark = Theme.getTheme(darkName);
             if (dark == null || !dark.isDark()) {
                 dark = Theme.getTheme("Night");
@@ -173,13 +188,11 @@ public final class VayuThemes {
                     wp.intensity = 1f;
                     dark.setOverrideWallpaper(wp);
                 }
-                prefs.edit()
-                        .putString("theme", dark.getKey())
-                        .putString("lastDarkTheme", dark.getKey())
-                        .putInt("selectedAutoNightType", Theme.AUTO_NIGHT_TYPE_NONE)
-                        .apply();
-                Theme.saveCurrentTheme(dark, true, false, false);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, dark, false, null, -1, true, null, null, null, true);
+                persistThemeChoice(dark, true);
+                if (dark.pathToFile != null) {
+                    Theme.saveCurrentTheme(dark, true, false, false);
+                }
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, dark, false, null, -1, false, null, null, null, true);
             }
         }
         CARD_DRAWABLE_CACHE.clear();

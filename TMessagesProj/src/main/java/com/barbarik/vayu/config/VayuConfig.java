@@ -600,6 +600,54 @@ public final class VayuConfig {
     }
 
     public static void setDefaultThemeSeeded(boolean seeded) {
-        getPrefs().edit().putBoolean("vayu_default_theme_seeded", seeded).apply();
+        getPrefs().edit().putBoolean("vayu_default_theme_seeded", seeded).commit();
+    }
+
+    public static boolean isQuietViewOnceEnabled() {
+        return getPrefs().getBoolean("quiet_view_once_enabled", false);
+    }
+
+    public static void setQuietViewOnceEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("quiet_view_once_enabled", enabled).apply();
+    }
+
+    public static boolean isAnonymousStatsEnabled() {
+        return getPrefs().getBoolean("anonymous_stats_enabled", true);
+    }
+
+    public static void setAnonymousStatsEnabled(boolean enabled) {
+        SharedPreferences.Editor ed = getPrefs().edit().putBoolean("anonymous_stats_enabled", enabled);
+        if (!enabled) {
+            ed.remove("vayu_stats_install_id");
+            ed.remove("vayu_stats_first_open_sent");
+            ed.remove("vayu_stats_last_sent_ms");
+        }
+        ed.apply();
+    }
+
+    public static String getOrCreateStatsInstallId() {
+        String existing = getPrefs().getString("vayu_stats_install_id", "");
+        if (existing != null && !existing.isEmpty()) {
+            return existing;
+        }
+        String fresh = java.util.UUID.randomUUID().toString();
+        getPrefs().edit().putString("vayu_stats_install_id", fresh).apply();
+        return fresh;
+    }
+
+    public static boolean isStatsFirstOpenSent() {
+        return getPrefs().getBoolean("vayu_stats_first_open_sent", false);
+    }
+
+    public static void setStatsFirstOpenSent(boolean sent) {
+        getPrefs().edit().putBoolean("vayu_stats_first_open_sent", sent).apply();
+    }
+
+    public static long getStatsLastSentMs() {
+        return getPrefs().getLong("vayu_stats_last_sent_ms", 0L);
+    }
+
+    public static void setStatsLastSentMs(long ms) {
+        getPrefs().edit().putLong("vayu_stats_last_sent_ms", ms).apply();
     }
 }

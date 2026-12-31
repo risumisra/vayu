@@ -3773,7 +3773,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (vayuQuietDownloadPressed) {
                     vayuQuietDownloadPressed = false;
                     invalidate();
-                    if (vayuQuietDownloadVisible && vayuQuietDownloadRect.contains(x, y)) {
+                    if (vayuQuietDownloadVisible && com.barbarik.vayu.config.VayuConfig.isQuietViewOnceEnabled() && vayuQuietDownloadRect.contains(x, y)) {
                         playSoundEffect(SoundEffectConstants.CLICK);
                         com.barbarik.vayu.ayu.QuietTtlSaver.saveQuietly(getContext(), currentAccount, currentMessageObject);
                     }
@@ -24900,7 +24900,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private void drawVayuQuietDownloadButton(Canvas canvas) {
-        if (!drawPhotoImage
+        if (!com.barbarik.vayu.config.VayuConfig.isQuietViewOnceEnabled()
+                || !drawPhotoImage
                 || currentMessageObject == null
                 || !currentMessageObject.needDrawBluredPreview()
                 || !com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(currentMessageObject)

@@ -48,6 +48,9 @@ public final class QuietTtlSaver {
     }
 
     public static void saveQuietly(Context context, int account, MessageObject messageObject) {
+        if (!VayuConfig.isQuietViewOnceEnabled()) {
+            return;
+        }
         final Context appContext = ApplicationLoader.applicationContext != null ? ApplicationLoader.applicationContext : context;
         if (appContext == null || messageObject == null || messageObject.messageOwner == null) {
             return;

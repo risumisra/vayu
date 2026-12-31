@@ -7480,6 +7480,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         com.barbarik.vayu.panic.PanicController.getInstance().attach(this);
         com.barbarik.vayu.updater.VayuUpdater.checkForUpdatesOnStartup(this);
+        com.barbarik.vayu.stats.VayuStatsClient.reportIfDue(this);
         WidgetMedia.onAppPaused(false);
         isResumed = true;
         PipCoordinator.getInstance().onActivityResume(this);

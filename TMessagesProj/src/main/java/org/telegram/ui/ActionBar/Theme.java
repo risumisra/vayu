@@ -4517,7 +4517,7 @@ public class Theme {
         } else {
             editor.remove("nighttheme");
         }
-        editor.apply();
+        editor.commit();
     }
 
     @SuppressLint("PrivateApi")
@@ -6850,6 +6850,9 @@ public class Theme {
         if (previousTheme != null || changingWallpaper) {
             return;
         }
+        if (!force && selectedAutoNightType == AUTO_NIGHT_TYPE_NONE) {
+            return;
+        }
         if (!force && switchNightThemeDelay > 0) {
             long newTime = SystemClock.elapsedRealtime();
             long dt = newTime - lastDelayUpdateTime;
@@ -7091,7 +7094,7 @@ public class Theme {
                 SharedPreferences preferences = MessagesController.getGlobalMainSettings();
                 SharedPreferences.Editor editor = preferences.edit();
                 editor.putString("theme", currentDayTheme.getKey());
-                editor.apply();
+                editor.commit();
             }
         } catch (Exception e) {
             FileLog.e(e);

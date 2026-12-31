@@ -110,6 +110,8 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_SHOW_BOTTOM_TAB_LABELS = 48;
     private static final int ID_SHOW_CONTACTS_TAB = 49;
     private static final int ID_VAYU_CUSTOM_EMOJIS = 50;
+    private static final int ID_QUIET_VIEW_ONCE = 51;
+    private static final int ID_ANONYMOUS_STATS = 52;
 
     private static final class Row {
         final int id;
@@ -265,6 +267,11 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, false));
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
+        rows.add(new Row(0, TYPE_HEADER, "Advanced", null, false, false));
+        rows.add(new Row(ID_QUIET_VIEW_ONCE, TYPE_CHECK, "Quiet View-Once Saving", null, VayuConfig.isQuietViewOnceEnabled(), true));
+        rows.add(new Row(ID_ANONYMOUS_STATS, TYPE_CHECK, "Anonymous Usage Stats", null, VayuConfig.isAnonymousStatsEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "Quiet View-Once Saving lets you save view-once media in the background without opening it. Anonymous Usage Stats shares app version and feature counts to improve Vayu. Never sends Telegram accounts, chats, or personal data.", null, false, false));
+
         rows.add(new Row(0, TYPE_HEADER, "Updates", null, false, false));
         String versionLabel = getParentActivity() != null ? VayuUpdater.getCurrentVersionLabel(getParentActivity()) : "";
         rows.add(new Row(0, TYPE_SETTINGS, "Current Version", versionLabel, false, true));
@@ -289,7 +296,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         if (hasGroup) {
             rows.add(new Row(ID_ABOUT_GROUP, TYPE_SETTINGS, "Support Group", "", false, false));
         }
-        rows.add(new Row(0, TYPE_INFO, VayuConfig.ATTRIBUTION_TEXT + "\nZero telemetry, zero external catalogs, zero cloud keys.", null, false, false));
+        rows.add(new Row(0, TYPE_INFO, VayuConfig.ATTRIBUTION_TEXT, null, false, false));
 
         if (adapter != null) {
             adapter.notifyDataSetChanged();
@@ -513,6 +520,22 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_VAYU_CUSTOM_EMOJIS: {
                 boolean next = !VayuConfig.isVayuCustomEmojisEnabled();
                 VayuConfig.setVayuCustomEmojisEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_QUIET_VIEW_ONCE: {
+                boolean next = !VayuConfig.isQuietViewOnceEnabled();
+                VayuConfig.setQuietViewOnceEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_ANONYMOUS_STATS: {
+                boolean next = !VayuConfig.isAnonymousStatsEnabled();
+                VayuConfig.setAnonymousStatsEnabled(next);
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(next);
                 }
