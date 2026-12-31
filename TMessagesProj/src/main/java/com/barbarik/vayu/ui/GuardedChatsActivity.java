@@ -1,6 +1,8 @@
 package com.barbarik.vayu.ui;
 
 import android.content.Context;
+import android.os.Build;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -12,7 +14,9 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.barbarik.vayu.data.VayuDatabase;
 import com.barbarik.vayu.guard.WrongChatGuardBar;
+import com.barbarik.vayu.theme.VayuThemes;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
@@ -24,6 +28,7 @@ import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +57,8 @@ public final class GuardedChatsActivity extends BaseFragment {
 
         RecyclerListView listView = new RecyclerListView(context);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+        listView.setVerticalScrollBarEnabled(false);
+        listView.setClipToPadding(false);
         adapter = new Adapter(context);
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((view, position) -> {
@@ -64,6 +71,22 @@ public final class GuardedChatsActivity extends BaseFragment {
             }
         });
         root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            actionBar.setCastShadows(false);
+            actionBar.setAddToContainer(false);
+            actionBar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            int headerHeightPx = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
+            listView.setPadding(0, headerHeightPx, 0, AndroidUtilities.dp(12));
+            BaseFragmentSimpleGlass simpleGlass = getBaseSimpleGlass();
+            simpleGlass.setViews(root, listView, null, getResourceProvider());
+            View headerFadeView = new View(context);
+            headerFadeView.setBackground(simpleGlass.createActionBarFadeDrawable(headerFadeView));
+            root.addView(headerFadeView, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, headerHeightPx, Gravity.TOP));
+            root.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        } else {
+            root.addView(VayuThemes.createProgressiveHeaderScrim(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 24, Gravity.TOP));
+        }
 
         refresh();
         fragmentView = root;
@@ -136,13 +159,43 @@ public final class GuardedChatsActivity extends BaseFragment {
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             int vt = getItemViewType(position);
+            int hPad = AndroidUtilities.dp(12);
+            RecyclerView.LayoutParams lp = (RecyclerView.LayoutParams) holder.itemView.getLayoutParams();
+            if (lp == null) {
+                lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
             if (vt == 0) {
-                ((HeaderCell) holder.itemView).setText("Guarded Chats");
+                lp.leftMargin = hPad;
+                lp.rightMargin = hPad;
+                lp.topMargin = AndroidUtilities.dp(8);
+                lp.bottomMargin = AndroidUtilities.dp(4);
+                holder.itemView.setLayoutParams(lp);
+                holder.itemView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                HeaderCell hc = (HeaderCell) holder.itemView;
+                hc.setText("Guarded Chats");
+                hc.setTextColor(VayuThemes.isPureBlackActive() ? VayuThemes.PURE_BLACK_TEXT_SECONDARY : Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
             } else if (vt == 2) {
+                lp.leftMargin = 0;
+                lp.rightMargin = 0;
+                lp.topMargin = 0;
+                lp.bottomMargin = 0;
+                holder.itemView.setLayoutParams(lp);
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                 cell.setText("Guarded chats prompt for confirmation before sending messages, media, voice notes, stickers, GIFs, or forwards.");
-                cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                if (VayuThemes.isPureBlackActive()) {
+                    cell.setBackgroundColor(VayuThemes.PURE_BLACK_CANVAS);
+                } else {
+                    cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                }
             } else {
+                boolean prevInCard = position > 0 && getItemViewType(position - 1) == 1;
+                boolean nextInCard = position + 1 < getItemCount() && getItemViewType(position + 1) == 1;
+                lp.leftMargin = hPad;
+                lp.rightMargin = hPad;
+                lp.topMargin = 0;
+                lp.bottomMargin = nextInCard ? 0 : AndroidUtilities.dp(2);
+                holder.itemView.setLayoutParams(lp);
+                holder.itemView.setBackground(VayuThemes.createSectionCardDrawable(!prevInCard, !nextInCard));
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;
                 if (guardedIds.isEmpty()) {
                     cell.setTextAndValue("No guarded chats", "", false);

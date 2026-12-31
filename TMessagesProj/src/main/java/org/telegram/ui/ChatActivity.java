@@ -49870,6 +49870,11 @@ public class ChatActivity extends BaseFragment implements
                     icons.add(R.drawable.msg_viewintopic);
                 }
                 if (type == 2) {
+                    if (com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(selectedObject)) {
+                        items.add("Save Quietly");
+                        options.add(9910);
+                        icons.add(R.drawable.msg_download);
+                    }
                     if (chatMode != MODE_SCHEDULED) {
 
                         if (selectedObject.type == MessageObject.TYPE_POLL && !noforwardsOrPaidMedia) {

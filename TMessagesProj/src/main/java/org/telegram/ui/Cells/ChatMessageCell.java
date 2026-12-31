@@ -1740,6 +1740,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private static final int SIDE_BUTTON_SPONSORED_MORE = 5;
     float sideStartX, sideStartY;
     private float summarizeButtonX, summarizeButtonY;
+    private final RectF vayuQuietDownloadRect = new RectF();
+    private boolean vayuQuietDownloadVisible;
+    private boolean vayuQuietDownloadPressed;
+    private Paint vayuQuietDownloadBgPaint;
+    private Paint vayuQuietDownloadStrokePaint;
+    private Drawable vayuQuietDownloadIcon;
 
     StaticLayout nameLayout;
     private float nameStatusOffsetX;
@@ -3697,6 +3703,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
         boolean result = false;
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            if (vayuQuietDownloadVisible && vayuQuietDownloadRect.contains(x, y)) {
+                vayuQuietDownloadPressed = true;
+                invalidate();
+                return true;
+            }
             boolean area2 = false;
             int side = dp(48);
 
@@ -3759,6 +3770,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         } else {
             if (event.getAction() == MotionEvent.ACTION_UP) {
+                if (vayuQuietDownloadPressed) {
+                    vayuQuietDownloadPressed = false;
+                    invalidate();
+                    if (vayuQuietDownloadVisible && vayuQuietDownloadRect.contains(x, y)) {
+                        playSoundEffect(SoundEffectConstants.CLICK);
+                        com.barbarik.vayu.ayu.QuietTtlSaver.saveQuietly(getContext(), currentAccount, currentMessageObject);
+                    }
+                    return true;
+                }
                 if (videoButtonPressed == 1) {
                     videoButtonPressed = 0;
                     playSoundEffect(SoundEffectConstants.CLICK);
@@ -3789,6 +3809,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                     invalidate();
                 }
+            } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+                vayuQuietDownloadPressed = false;
             }
         }
         return result;
@@ -24874,6 +24896,52 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         canvas.restore();
+        drawVayuQuietDownloadButton(canvas);
+    }
+
+    private void drawVayuQuietDownloadButton(Canvas canvas) {
+        if (!drawPhotoImage
+                || currentMessageObject == null
+                || !currentMessageObject.needDrawBluredPreview()
+                || !com.barbarik.vayu.ayu.QuietTtlSaver.isViewOnceOrTtlMedia(currentMessageObject)
+                || photoImage.getImageWidth() < dp(72)
+                || photoImage.getImageHeight() < dp(72)) {
+            vayuQuietDownloadVisible = false;
+            return;
+        }
+        float size = dp(28);
+        float margin = dp(8);
+        float right = photoImage.getImageX2() - margin;
+        float top = photoImage.getImageY() + margin;
+        vayuQuietDownloadRect.set(right - size, top, right, top + size);
+        vayuQuietDownloadVisible = true;
+        if (vayuQuietDownloadBgPaint == null) {
+            vayuQuietDownloadBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        if (vayuQuietDownloadStrokePaint == null) {
+            vayuQuietDownloadStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            vayuQuietDownloadStrokePaint.setStyle(Paint.Style.STROKE);
+            vayuQuietDownloadStrokePaint.setStrokeWidth(dpf2(0.8f));
+            vayuQuietDownloadStrokePaint.setColor(0x44FFFFFF);
+        }
+        vayuQuietDownloadBgPaint.setColor(vayuQuietDownloadPressed ? 0xE6282830 : 0xCC141418);
+        float cx = vayuQuietDownloadRect.centerX();
+        float cy = vayuQuietDownloadRect.centerY();
+        float r = size / 2f;
+        canvas.drawCircle(cx, cy, r, vayuQuietDownloadBgPaint);
+        canvas.drawCircle(cx, cy, r - dpf2(0.4f), vayuQuietDownloadStrokePaint);
+        if (vayuQuietDownloadIcon == null) {
+            Drawable raw = getContext().getResources().getDrawable(R.drawable.msg_download);
+            if (raw != null) {
+                vayuQuietDownloadIcon = raw.mutate();
+                vayuQuietDownloadIcon.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+            }
+        }
+        if (vayuQuietDownloadIcon != null) {
+            int iconHalf = dp(8);
+            vayuQuietDownloadIcon.setBounds((int) (cx - iconHalf), (int) (cy - iconHalf), (int) (cx + iconHalf), (int) (cy + iconHalf));
+            vayuQuietDownloadIcon.draw(canvas);
+        }
     }
 
     protected void drawPhotoBlurRect(Canvas canvas, RectF rect) {

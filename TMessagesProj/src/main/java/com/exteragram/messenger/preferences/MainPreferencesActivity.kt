@@ -122,7 +122,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(UItem.asHeader("About Vayu"))
         items.add(uButton(PreferenceItem.SOURCE_CODE, "Vayu", R.drawable.msg_info, "GitHub", showDivider = true, linkAlias = "sourceCode"))
         items.add(uButton(PreferenceItem.CROWDIN, "Website", R.drawable.msg_link, "vayu.barbarik.dev", showDivider = true, linkAlias = "website"))
-        items.add(uButton(PreferenceItem.LEGAL, "Legal & Open Source Licenses", R.drawable.msg_info, "GPLv3", showDivider = false, linkAlias = "legal"))
+        items.add(uButton(PreferenceItem.LEGAL, "Legal & Open Source Licenses", R.drawable.msg_policy, "GPLv3", showDivider = false, linkAlias = "legal"))
         val ctx = parentActivity ?: org.telegram.messenger.ApplicationLoader.applicationContext
         items.add(UItem.asShadow(buildFooterWithHeart(ctx)))
     }
@@ -150,7 +150,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
             }
             PreferenceItem.CROWDIN -> Browser.openUrl(parentActivity, com.barbarik.vayu.config.VayuConfig.WEBSITE_URL)
             PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, com.barbarik.vayu.config.VayuConfig.GITHUB_REPO_URL)
-            PreferenceItem.LEGAL -> Browser.openUrl(parentActivity, com.barbarik.vayu.config.VayuConfig.LICENSE_URL)
+            PreferenceItem.LEGAL -> com.barbarik.vayu.ui.VayuLegalDialog.show(parentActivity)
         }
     }
 

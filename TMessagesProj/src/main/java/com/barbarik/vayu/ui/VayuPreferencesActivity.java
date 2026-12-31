@@ -2,6 +2,8 @@ package com.barbarik.vayu.ui;
 
 import android.content.Context;
 import android.text.InputType;
+import android.os.Build;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -42,6 +44,7 @@ import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.PrivacyControlActivity;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -144,6 +147,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         listView = new RecyclerListView(context);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
+        listView.setClipToPadding(false);
         adapter = new Adapter(context);
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((view, position) -> {
@@ -153,7 +157,22 @@ public final class VayuPreferencesActivity extends BaseFragment {
             handleClick(context, view, rows.get(position));
         });
         root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        root.addView(VayuThemes.createProgressiveHeaderScrim(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, android.view.Gravity.TOP));
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            actionBar.setCastShadows(false);
+            actionBar.setAddToContainer(false);
+            actionBar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            int headerHeightPx = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
+            listView.setPadding(0, headerHeightPx, 0, AndroidUtilities.dp(12));
+            BaseFragmentSimpleGlass simpleGlass = getBaseSimpleGlass();
+            simpleGlass.setViews(root, listView, null, getResourceProvider());
+            View headerFadeView = new View(context);
+            headerFadeView.setBackground(simpleGlass.createActionBarFadeDrawable(headerFadeView));
+            root.addView(headerFadeView, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, headerHeightPx, Gravity.TOP));
+            root.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        } else {
+            root.addView(VayuThemes.createProgressiveHeaderScrim(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 24, Gravity.TOP));
+        }
 
         rebuildRows();
         fragmentView = root;
@@ -175,7 +194,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(ID_STAY_OFFLINE, TYPE_CHECK, "Stay Offline", null, VayuConfig.isFreezeLastSeenEnabled(), true));
         rows.add(new Row(ID_NATIVE_LAST_SEEN, TYPE_SETTINGS, "Last Seen & Online", "Privacy", false, true));
         rows.add(new Row(ID_PULSE_ONLINE, TYPE_CHECK, "Pulse Online Scheduler", null, VayuConfig.isPulseOnlineEnabled(), true));
-        String pulseWindow = VayuConfig.getPulseStartHour() + ":00\u2013" + VayuConfig.getPulseEndHour() + ":00 \u2022 " + VayuConfig.getPulseIntervalMinutes() + "m";
+        String pulseWindow = VayuConfig.getPulseStartHour() + ":00-" + VayuConfig.getPulseEndHour() + ":00 \u2022 " + VayuConfig.getPulseIntervalMinutes() + "m";
         rows.add(new Row(ID_PULSE_WINDOW, TYPE_SETTINGS, "Pulse Window", pulseWindow, false, true));
         rows.add(new Row(ID_HIDE_TYPING, TYPE_CHECK, "Hide Typing & Recording", null, VayuConfig.isHideTypingEnabled(), true));
         rows.add(new Row(ID_HIDE_STORIES, TYPE_CHECK, "Hide Story Views", null, VayuConfig.isHideStoryViewsEnabled(), false));
@@ -544,7 +563,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 Browser.openUrl(getParentActivity(), VayuConfig.SUPPORT_GROUP_URL);
                 break;
             case ID_ABOUT_LEGAL:
-                Browser.openUrl(getParentActivity(), VayuConfig.LICENSE_URL);
+                VayuLegalDialog.show(getParentActivity() != null ? getParentActivity() : context);
                 break;
             default:
                 break;

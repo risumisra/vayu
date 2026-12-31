@@ -200,7 +200,6 @@ class AppNavigationPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asHeader(getString(R.string.General)))
         items.add(uButton(AppNavigationItem.TABLET_MODE.id, getString(R.string.TabletMode), value = tabletModeOptions[tabletMode], linkAlias = "tabletMode"))
         items.add(uButton(AppNavigationItem.BOTTOM_NAVIGATION_BAR_MODE.id, getString(R.string.BottomNavigationBarMode), value = bottomNavigationModes[getMode()], linkAlias = "bottomNavigationBarMode"))
-        items.addIf(visible(), uCheck(AppNavigationItem.HIDE_NAVIGATION_BAR_LABELS.id, getString(R.string.HideNavigationBarLabels), hideNavigationBarLabels, linkAlias = "hideNavigationBarLabels"))
         items.add(uButton(AppNavigationItem.TRANSITION_ANIMATION.id, getString(R.string.TransitionAnimation), value = transitionAnimations[transitionAnimation.ordinal], linkAlias = "transitionAnimation"))
         items.add(UItem.asShadow(getString(R.string.TransitionAnimationInfo)))
 

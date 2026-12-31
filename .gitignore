@@ -29,6 +29,10 @@ invisible.txt
 
 # All API key files
 API_KEYS*
+google-services.json
+**/google-services.json
+*.base64
+*-firebase-adminsdk-*.json
 
 # Kotlin compiler temp files
 .kotlin/

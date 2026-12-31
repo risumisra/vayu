@@ -2,6 +2,8 @@ package com.barbarik.vayu.ui;
 
 import android.content.Context;
 import android.text.InputType;
+import android.os.Build;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -32,6 +34,7 @@ import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -102,6 +105,7 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         listView = new RecyclerListView(context);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
+        listView.setClipToPadding(false);
         adapter = new Adapter(context);
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((view, position) -> {
@@ -111,7 +115,22 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
             handleRowClick(context, rows.get(position));
         });
         root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        root.addView(com.barbarik.vayu.theme.VayuThemes.createProgressiveHeaderScrim(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, android.view.Gravity.TOP));
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            actionBar.setCastShadows(false);
+            actionBar.setAddToContainer(false);
+            actionBar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            int headerHeightPx = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
+            listView.setPadding(0, headerHeightPx, 0, AndroidUtilities.dp(12));
+            BaseFragmentSimpleGlass simpleGlass = getBaseSimpleGlass();
+            simpleGlass.setViews(root, listView, null, getResourceProvider());
+            View headerFadeView = new View(context);
+            headerFadeView.setBackground(simpleGlass.createActionBarFadeDrawable(headerFadeView));
+            root.addView(headerFadeView, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, headerHeightPx, Gravity.TOP));
+            root.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        } else {
+            root.addView(com.barbarik.vayu.theme.VayuThemes.createProgressiveHeaderScrim(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 24, Gravity.TOP));
+        }
 
         rebuildRows();
         fragmentView = root;

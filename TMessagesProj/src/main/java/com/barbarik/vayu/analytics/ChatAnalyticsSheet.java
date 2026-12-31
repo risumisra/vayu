@@ -11,7 +11,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.barbarik.vayu.analytics.ChatAnalyticsEngine.DialogStats;
+import com.barbarik.vayu.theme.VayuThemes;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -55,7 +57,8 @@ public final class ChatAnalyticsSheet {
         final List<Row> rows = new ArrayList<>();
 
         FrameLayout container = new FrameLayout(context);
-        container.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
+        int outerBg = VayuThemes.isPureBlackActive() ? VayuThemes.PURE_BLACK_CANVAS : Theme.getColor(Theme.key_dialogBackground);
+        container.setBackgroundColor(outerBg);
 
         RecyclerListView listView = new RecyclerListView(context);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
@@ -84,12 +87,10 @@ public final class ChatAnalyticsSheet {
                 View v;
                 if (viewType == TYPE_HEADER) {
                     v = new HeaderCell(context);
-                    v.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
                 } else if (viewType == TYPE_INFO) {
                     v = new TextInfoPrivacyCell(context);
                 } else {
                     v = new TextSettingsCell(context);
-                    v.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
                 }
                 return new RecyclerListView.Holder(v);
             }
@@ -97,11 +98,41 @@ public final class ChatAnalyticsSheet {
             @Override
             public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
                 Row r = rows.get(position);
+                int hPad = AndroidUtilities.dp(12);
+                RecyclerView.LayoutParams lp = (RecyclerView.LayoutParams) holder.itemView.getLayoutParams();
+                if (lp == null) {
+                    lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                }
                 if (r.type == TYPE_HEADER) {
-                    ((HeaderCell) holder.itemView).setText(r.title);
+                    lp.leftMargin = hPad;
+                    lp.rightMargin = hPad;
+                    lp.topMargin = AndroidUtilities.dp(8);
+                    lp.bottomMargin = AndroidUtilities.dp(4);
+                    holder.itemView.setLayoutParams(lp);
+                    holder.itemView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                    HeaderCell hc = (HeaderCell) holder.itemView;
+                    hc.setText(r.title);
+                    if (VayuThemes.isPureBlackActive()) {
+                        hc.setTextColor(VayuThemes.PURE_BLACK_TEXT_SECONDARY);
+                    }
                 } else if (r.type == TYPE_INFO) {
-                    ((TextInfoPrivacyCell) holder.itemView).setText(r.title);
+                    lp.leftMargin = 0;
+                    lp.rightMargin = 0;
+                    lp.topMargin = AndroidUtilities.dp(4);
+                    lp.bottomMargin = AndroidUtilities.dp(8);
+                    holder.itemView.setLayoutParams(lp);
+                    TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
+                    cell.setText(r.title);
+                    cell.setBackgroundColor(outerBg);
                 } else {
+                    boolean prevCard = position > 0 && rows.get(position - 1).type == TYPE_SETTINGS;
+                    boolean nextCard = position + 1 < rows.size() && rows.get(position + 1).type == TYPE_SETTINGS;
+                    lp.leftMargin = hPad;
+                    lp.rightMargin = hPad;
+                    lp.topMargin = 0;
+                    lp.bottomMargin = nextCard ? 0 : AndroidUtilities.dp(4);
+                    holder.itemView.setLayoutParams(lp);
+                    holder.itemView.setBackground(VayuThemes.createSectionCardDrawable(!prevCard, !nextCard));
                     ((TextSettingsCell) holder.itemView).setTextAndValue(r.title, r.value == null ? "" : r.value, r.divider);
                 }
             }
@@ -115,7 +146,7 @@ public final class ChatAnalyticsSheet {
             rows.add(new Row(TYPE_SETTINGS, "Sent / Received", stats.outgoingCount + " / " + stats.incomingCount, true, false));
             rows.add(new Row(TYPE_SETTINGS, "Average reply time", ChatAnalyticsEngine.formatDuration(stats.avgReplyTimeSeconds), true, false));
             rows.add(new Row(TYPE_SETTINGS, "Longest time left on read", ChatAnalyticsEngine.formatDuration(stats.longestLeftOnReadSeconds), true, false));
-            rows.add(new Row(TYPE_SETTINGS, "Peak messaging hour", stats.totalMessages == 0 ? "\u2014" : String.format(Locale.US, "%02d:00", stats.peakHour), true, false));
+            rows.add(new Row(TYPE_SETTINGS, "Peak messaging hour", stats.totalMessages == 0 ? "-" : String.format(Locale.US, "%02d:00", stats.peakHour), true, false));
             rows.add(new Row(TYPE_SETTINGS, "Rescan Local History", "Refresh", false, true));
             rows.add(new Row(TYPE_INFO, (titleText == null ? "All Chats" : titleText) + " \u2022 Computed locally on device from SQLite with zero cloud sync.", null, false, false));
             adapter.notifyDataSetChanged();

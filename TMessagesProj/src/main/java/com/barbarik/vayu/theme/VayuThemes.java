@@ -2,7 +2,15 @@ package com.barbarik.vayu.theme;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.animation.OvershootInterpolator;
@@ -113,17 +121,77 @@ public final class VayuThemes {
         return Theme.isCurrentThemeDark() && VayuConfig.getThemeMode() == VayuConfig.THEME_MODE_PURE_BLACK;
     }
 
-    public static GradientDrawable createSectionCardDrawable(boolean topRounded, boolean bottomRounded) {
-        float r = AndroidUtilities.dp(16);
-        float topR = topRounded ? r : 0f;
-        float botR = bottomRounded ? r : 0f;
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(isPureBlackActive() ? PURE_BLACK_CARD : Theme.getColor(Theme.key_windowBackgroundWhite));
-        d.setCornerRadii(new float[]{topR, topR, topR, topR, botR, botR, botR, botR});
-        if (isPureBlackActive() && (topRounded && bottomRounded)) {
-            d.setStroke(1, PURE_BLACK_CARD_BORDER);
+    public static Drawable createSectionCardDrawable(boolean topRounded, boolean bottomRounded) {
+        final float r = AndroidUtilities.dp(16);
+        final int fillColor = isPureBlackActive() ? PURE_BLACK_CARD : Theme.getColor(Theme.key_windowBackgroundWhite);
+        final boolean stroke = isPureBlackActive();
+        final float[] radii = new float[]{
+                topRounded ? r : 0f, topRounded ? r : 0f,
+                topRounded ? r : 0f, topRounded ? r : 0f,
+                bottomRounded ? r : 0f, bottomRounded ? r : 0f,
+                bottomRounded ? r : 0f, bottomRounded ? r : 0f
+        };
+        if (!stroke) {
+            GradientDrawable d = new GradientDrawable();
+            d.setColor(fillColor);
+            d.setCornerRadii(radii);
+            return d;
         }
-        return d;
+        return new Drawable() {
+            private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path path = new Path();
+            private final Path strokePath = new Path();
+            private final RectF rect = new RectF();
+
+            {
+                fillPaint.setStyle(Paint.Style.FILL);
+                fillPaint.setColor(fillColor);
+                strokePaint.setStyle(Paint.Style.STROKE);
+                strokePaint.setStrokeWidth(Math.max(1f, AndroidUtilities.dpf2(0.75f)));
+                strokePaint.setColor(PURE_BLACK_CARD_BORDER);
+            }
+
+            @Override
+            public void draw(Canvas canvas) {
+                Rect b = getBounds();
+                if (b.isEmpty()) {
+                    return;
+                }
+                float half = strokePaint.getStrokeWidth() * 0.5f;
+                rect.set(b.left, b.top, b.right, b.bottom);
+                path.reset();
+                path.addRoundRect(rect, radii, Path.Direction.CW);
+                canvas.drawPath(path, fillPaint);
+
+                float top = topRounded ? b.top + half : b.top - half;
+                float bottom = bottomRounded ? b.bottom - half : b.bottom + half;
+                rect.set(b.left + half, top, b.right - half, bottom);
+                strokePath.reset();
+                strokePath.addRoundRect(rect, radii, Path.Direction.CW);
+                canvas.save();
+                canvas.clipRect(b);
+                canvas.drawPath(strokePath, strokePaint);
+                canvas.restore();
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                fillPaint.setAlpha(alpha);
+                strokePaint.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                fillPaint.setColorFilter(colorFilter);
+                strokePaint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
     }
 
     public static View createProgressiveHeaderScrim(android.content.Context context) {
@@ -214,14 +282,23 @@ public final class VayuThemes {
             if (key == Theme.key_chat_inTimeText || key == Theme.key_chat_inViews || key == Theme.key_chat_inSentClock) {
                 return PURE_BLACK_TEXT_MUTED;
             }
-            if (key == Theme.key_chat_outTimeText
-                    || key == Theme.key_chat_outViews
-                    || key == Theme.key_chat_outSentClock
+            if (key == Theme.key_chat_outSentClock
+                    || key == Theme.key_chat_outSentClockSelected
                     || key == Theme.key_chat_outSentCheck
-                    || key == Theme.key_chat_outSentCheckRead
-                    || key == Theme.key_chat_outSentCheckSelected
-                    || key == Theme.key_chat_outSentCheckReadSelected) {
+                    || key == Theme.key_chat_outSentCheckSelected) {
+                return PURE_BLACK_TEXT_MUTED;
+            }
+            if (key == Theme.key_chat_outSentCheckRead || key == Theme.key_chat_outSentCheckReadSelected) {
+                return PURE_BLACK_READ_TICK;
+            }
+            if (key == Theme.key_chat_outTimeText || key == Theme.key_chat_outViews) {
                 return PURE_BLACK_TEXT_BRIGHT;
+            }
+            if (key == Theme.key_chat_inBubbleShadow) {
+                return 0xFF222226;
+            }
+            if (key == Theme.key_chat_outBubbleShadow) {
+                return 0xFF38383F;
             }
             if (key == Theme.key_chat_inReplyLine || key == Theme.key_chat_outReplyLine || key == Theme.key_chat_outReplyLine2) {
                 return PURE_BLACK_TEXT_BRIGHT;
@@ -229,7 +306,10 @@ public final class VayuThemes {
             if (key == Theme.key_chat_inReplyNameText || key == Theme.key_chat_outReplyNameText || key == Theme.key_chat_messageLinkIn || key == Theme.key_chat_messageLinkOut) {
                 return 0xFFE4E4E7;
             }
-            if (key == Theme.key_chat_inReplyMessageText || key == Theme.key_chat_outReplyMessageText) {
+            if (key == Theme.key_chat_inReplyMessageText
+                    || key == Theme.key_chat_outReplyMessageText
+                    || key == Theme.key_chat_inReplyMediaMessageText
+                    || key == Theme.key_chat_outReplyMediaMessageText) {
                 return PURE_BLACK_TEXT_SECONDARY;
             }
             if (key == Theme.key_chat_serviceBackground || key == Theme.key_chat_serviceBackgroundSelected
@@ -242,14 +322,17 @@ public final class VayuThemes {
             if (key == Theme.key_chat_topPanelLine) {
                 return PURE_BLACK_TEXT_BRIGHT;
             }
-            if (key == Theme.key_glass_tabSelected) {
-                return PURE_BLACK_PILL_ACTIVE;
-            }
-            if (key == Theme.key_glass_tabSelectedText) {
+            if (key == Theme.key_glass_tabSelected || key == Theme.key_glass_tabSelectedText) {
                 return MONO_WHITE;
             }
             if (key == Theme.key_glass_tabUnselected) {
                 return PURE_BLACK_TEXT_MUTED;
+            }
+            if (key == Theme.key_chats_verifiedBackground || key == Theme.key_profile_verifiedBackground) {
+                return PURE_BLACK_TEXT_BRIGHT;
+            }
+            if (key == Theme.key_chats_verifiedCheck) {
+                return MONO_BLACK;
             }
             if (key == Theme.key_chats_onlineCircle || key == Theme.key_chats_nameMessage) {
                 return PURE_BLACK_TEXT_BRIGHT;
@@ -357,10 +440,13 @@ public final class VayuThemes {
                 || key == Theme.key_chat_outViews
                 || key == Theme.key_chat_inSentClock
                 || key == Theme.key_chat_outSentClock
+                || key == Theme.key_chat_outSentClockSelected
                 || key == Theme.key_chat_outSentCheck
                 || key == Theme.key_chat_outSentCheckRead
                 || key == Theme.key_chat_outSentCheckSelected
                 || key == Theme.key_chat_outSentCheckReadSelected
+                || key == Theme.key_chat_inBubbleShadow
+                || key == Theme.key_chat_outBubbleShadow
                 || key == Theme.key_chat_inReplyLine
                 || key == Theme.key_chat_outReplyLine
                 || key == Theme.key_chat_outReplyLine2
@@ -368,6 +454,11 @@ public final class VayuThemes {
                 || key == Theme.key_chat_outReplyNameText
                 || key == Theme.key_chat_inReplyMessageText
                 || key == Theme.key_chat_outReplyMessageText
+                || key == Theme.key_chat_inReplyMediaMessageText
+                || key == Theme.key_chat_outReplyMediaMessageText
+                || key == Theme.key_chats_verifiedBackground
+                || key == Theme.key_chats_verifiedCheck
+                || key == Theme.key_profile_verifiedBackground
                 || key == Theme.key_chat_messageLinkIn
                 || key == Theme.key_chat_messageLinkOut
                 || key == Theme.key_chat_serviceBackground

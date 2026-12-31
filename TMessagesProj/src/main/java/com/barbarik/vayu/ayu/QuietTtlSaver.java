@@ -14,6 +14,7 @@ import com.barbarik.vayu.config.VayuConfig;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
@@ -28,6 +29,8 @@ import java.io.OutputStream;
 import java.util.Locale;
 
 public final class QuietTtlSaver {
+
+    private static final long LOAD_TIMEOUT_MS = 60000L;
 
     private QuietTtlSaver() {
     }
@@ -45,102 +48,176 @@ public final class QuietTtlSaver {
     }
 
     public static void saveQuietly(Context context, int account, MessageObject messageObject) {
-        if (context == null || messageObject == null || messageObject.messageOwner == null) {
+        final Context appContext = ApplicationLoader.applicationContext != null ? ApplicationLoader.applicationContext : context;
+        if (appContext == null || messageObject == null || messageObject.messageOwner == null) {
             return;
         }
         TLRPC.Message msg = messageObject.messageOwner;
-        if (msg.media == null) {
-            Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show();
+        if (msg.media == null
+                || msg.media.photo instanceof TLRPC.TL_photoEmpty
+                || msg.media.document instanceof TLRPC.TL_documentEmpty) {
+            showToast(appContext, "Media unavailable or expired");
             return;
         }
-        if (msg.media.photo instanceof TLRPC.TL_photoEmpty || msg.media.document instanceof TLRPC.TL_documentEmpty) {
-            Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        final boolean isVideo = msg.media instanceof TLRPC.TL_messageMediaDocument && messageObject.isVideo();
-        final String mime = resolveMimeType(messageObject, isVideo);
-        File existing = FileLoader.getInstance(account).getPathToMessage(msg);
+        final boolean isVideo = msg.media instanceof TLRPC.TL_messageMediaDocument
+                && (messageObject.isVideo() || messageObject.isRoundVideo());
+        final boolean isVoice = msg.media instanceof TLRPC.TL_messageMediaDocument && messageObject.isVoice();
+        final String mime = resolveMimeType(messageObject, isVideo, isVoice);
+        final String ext = resolveExtension(mime, isVideo, isVoice);
+        final File existing = FileLoader.getInstance(account).getPathToMessage(msg);
         if (existing != null && existing.exists() && existing.length() > 0L) {
-            persistToMediaStoreAndVault(context, account, msg, existing, isVideo, mime);
+            persistToMediaStoreAndVault(appContext, msg, existing, isVideo, isVoice, mime, ext);
             return;
         }
+        final boolean encrypted = DialogObject.isEncryptedDialog(msg.dialog_id);
         if (msg.media instanceof TLRPC.TL_messageMediaPhoto && msg.media.photo != null) {
-            TLRPC.PhotoSize best = FileLoader.getClosestPhotoSizeWithSize(msg.media.photo.sizes, 1280);
-            if (best == null) {
-                Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show();
+            TLRPC.PhotoSize best = FileLoader.getClosestPhotoSizeWithSize(msg.media.photo.sizes, 1280, false, null, true);
+            if (best == null || best.location == null) {
+                best = FileLoader.getClosestPhotoSizeWithSize(msg.media.photo.sizes, 1280);
+            }
+            if (best == null || best.location == null) {
+                showToast(appContext, "Media unavailable or expired");
                 return;
             }
-            String expectedName = FileLoader.getAttachFileName(best);
-            NotificationCenter.NotificationCenterDelegate[] holder = new NotificationCenter.NotificationCenterDelegate[1];
-            holder[0] = (id, acc, args) -> {
-                if (id == NotificationCenter.fileLoaded && args != null && args.length > 0 && TextUtils.equals(expectedName, String.valueOf(args[0]))) {
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoaded);
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoadFailed);
-                    File f = args.length > 1 && args[1] instanceof File ? (File) args[1] : FileLoader.getInstance(account).getPathToAttach(best);
-                    if (f != null && f.exists()) {
-                        persistToMediaStoreAndVault(context, account, msg, f, false, "image/jpeg");
-                    } else {
-                        AndroidUtilities.runOnUIThread(() -> Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show());
-                    }
-                } else if (id == NotificationCenter.fileLoadFailed && args != null && args.length > 0 && TextUtils.equals(expectedName, String.valueOf(args[0]))) {
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoaded);
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoadFailed);
-                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show());
-                }
-            };
-            NotificationCenter.getInstance(account).addObserver(holder[0], NotificationCenter.fileLoaded);
-            NotificationCenter.getInstance(account).addObserver(holder[0], NotificationCenter.fileLoadFailed);
-            FileLoader.getInstance(account).loadFile(ImageLocation.getForPhoto(best, msg.media.photo), msg, "jpg", FileLoader.PRIORITY_HIGH, 0);
+            final ImageLocation loc = ImageLocation.getForPhoto(best, msg.media.photo);
+            if (loc == null || loc.location == null) {
+                showToast(appContext, "Media unavailable or expired");
+                return;
+            }
+            final int cacheType = (encrypted || loc.isEncrypted()) ? 1 : 0;
+            final String nameA = FileLoader.getAttachFileName(best);
+            final String nameB = FileLoader.getAttachFileName(best, "jpg");
+            final TLRPC.PhotoSize targetSize = best;
+            observeAndSave(appContext, account, msg, targetSize, nameA, nameB, false, false, "image/jpeg", ".jpg");
+            FileLoader.getInstance(account).loadFile(loc, msg, "jpg", FileLoader.PRIORITY_HIGH, cacheType);
         } else if (msg.media instanceof TLRPC.TL_messageMediaDocument && msg.media.document != null) {
-            TLRPC.Document doc = msg.media.document;
-            String expectedName = FileLoader.getAttachFileName(doc);
-            NotificationCenter.NotificationCenterDelegate[] holder = new NotificationCenter.NotificationCenterDelegate[1];
-            holder[0] = (id, acc, args) -> {
-                if (id == NotificationCenter.fileLoaded && args != null && args.length > 0 && TextUtils.equals(expectedName, String.valueOf(args[0]))) {
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoaded);
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoadFailed);
-                    File f = args.length > 1 && args[1] instanceof File ? (File) args[1] : FileLoader.getInstance(account).getPathToAttach(doc);
-                    if (f != null && f.exists()) {
-                        persistToMediaStoreAndVault(context, account, msg, f, isVideo, mime);
-                    } else {
-                        AndroidUtilities.runOnUIThread(() -> Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show());
-                    }
-                } else if (id == NotificationCenter.fileLoadFailed && args != null && args.length > 0 && TextUtils.equals(expectedName, String.valueOf(args[0]))) {
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoaded);
-                    NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoadFailed);
-                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show());
-                }
-            };
-            NotificationCenter.getInstance(account).addObserver(holder[0], NotificationCenter.fileLoaded);
-            NotificationCenter.getInstance(account).addObserver(holder[0], NotificationCenter.fileLoadFailed);
-            FileLoader.getInstance(account).loadFile(doc, msg, FileLoader.PRIORITY_HIGH, 0);
+            final TLRPC.Document doc = msg.media.document;
+            final ImageLocation loc = ImageLocation.getForDocument(doc);
+            if (loc == null) {
+                showToast(appContext, "Media unavailable or expired");
+                return;
+            }
+            final int cacheType = (encrypted || doc.key != null || loc.isEncrypted()) ? 1 : 0;
+            final String nameA = FileLoader.getAttachFileName(doc);
+            observeAndSave(appContext, account, msg, doc, nameA, nameA, isVideo, isVoice, mime, ext);
+            FileLoader.getInstance(account).loadFile(loc, msg, null, FileLoader.PRIORITY_HIGH, cacheType);
         } else {
-            Toast.makeText(context, "Media unavailable or expired", Toast.LENGTH_SHORT).show();
+            showToast(appContext, "Media unavailable or expired");
         }
     }
 
-    private static String resolveMimeType(MessageObject mo, boolean isVideo) {
+    private static void observeAndSave(
+            Context appContext,
+            int account,
+            TLRPC.Message msg,
+            org.telegram.tgnet.TLObject attach,
+            String nameA,
+            String nameB,
+            boolean isVideo,
+            boolean isVoice,
+            String mime,
+            String ext
+    ) {
+        final NotificationCenter.NotificationCenterDelegate[] holder = new NotificationCenter.NotificationCenterDelegate[1];
+        final Runnable[] timeoutHolder = new Runnable[1];
+        final boolean[] done = new boolean[]{false};
+        final Runnable cleanup = () -> {
+            if (timeoutHolder[0] != null) {
+                AndroidUtilities.cancelRunOnUIThread(timeoutHolder[0]);
+            }
+            if (holder[0] != null) {
+                NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoaded);
+                NotificationCenter.getInstance(account).removeObserver(holder[0], NotificationCenter.fileLoadFailed);
+            }
+        };
+        holder[0] = (id, acc, args) -> {
+            if (done[0] || args == null || args.length == 0) {
+                return;
+            }
+            String loadedName = String.valueOf(args[0]);
+            if (!TextUtils.equals(nameA, loadedName) && !TextUtils.equals(nameB, loadedName)) {
+                return;
+            }
+            done[0] = true;
+            cleanup.run();
+            if (id == NotificationCenter.fileLoaded) {
+                File f = args.length > 1 && args[1] instanceof File ? (File) args[1] : FileLoader.getInstance(account).getPathToAttach(attach);
+                if (f != null && f.exists() && f.length() > 0L) {
+                    persistToMediaStoreAndVault(appContext, msg, f, isVideo, isVoice, mime, ext);
+                } else {
+                    showToast(appContext, "Media unavailable or expired");
+                }
+            } else {
+                showToast(appContext, "Media unavailable or expired");
+            }
+        };
+        timeoutHolder[0] = () -> {
+            if (done[0]) {
+                return;
+            }
+            done[0] = true;
+            cleanup.run();
+            showToast(appContext, "Media unavailable or expired");
+        };
+        NotificationCenter.getInstance(account).addObserver(holder[0], NotificationCenter.fileLoaded);
+        NotificationCenter.getInstance(account).addObserver(holder[0], NotificationCenter.fileLoadFailed);
+        AndroidUtilities.runOnUIThread(timeoutHolder[0], LOAD_TIMEOUT_MS);
+    }
+
+    private static String resolveMimeType(MessageObject mo, boolean isVideo, boolean isVoice) {
         String mime = mo.getMimeType();
         if (!TextUtils.isEmpty(mime)) {
             return mime;
         }
-        return isVideo ? "video/mp4" : "image/jpeg";
+        if (isVideo) {
+            return "video/mp4";
+        }
+        if (isVoice) {
+            return "audio/ogg";
+        }
+        return "image/jpeg";
     }
 
-    private static void persistToMediaStoreAndVault(Context context, int account, TLRPC.Message msg, File source, boolean isVideo, String mime) {
+    private static String resolveExtension(String mime, boolean isVideo, boolean isVoice) {
+        if (isVideo) {
+            return mime.contains("webm") ? ".webm" : ".mp4";
+        }
+        if (isVoice) {
+            return ".ogg";
+        }
+        if (mime.contains("png")) {
+            return ".png";
+        }
+        if (mime.contains("webp")) {
+            return ".webp";
+        }
+        return ".jpg";
+    }
+
+    private static void persistToMediaStoreAndVault(
+            Context appContext,
+            TLRPC.Message msg,
+            File source,
+            boolean isVideo,
+            boolean isVoice,
+            String mime,
+            String ext
+    ) {
         new Thread(() -> {
             boolean saved = false;
             try {
-                String ext = isVideo ? ".mp4" : ".jpg";
                 String fileName = String.format(Locale.US, "Vayu_%d_%d%s", msg.id, System.currentTimeMillis(), ext);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+                    ContentResolver resolver = appContext.getContentResolver();
                     ContentValues cv = new ContentValues();
                     cv.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
                     cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, (isVideo ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/Vayu");
+                    String baseDir = isVideo ? Environment.DIRECTORY_MOVIES : (isVoice ? Environment.DIRECTORY_MUSIC : Environment.DIRECTORY_PICTURES);
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, baseDir + "/Vayu");
                     cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
-                    Uri collection = isVideo ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                    Uri collection = isVideo
+                            ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                            : (isVoice ? MediaStore.Audio.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
                     Uri itemUri = resolver.insert(collection, cv);
                     if (itemUri != null) {
                         try (FileInputStream in = new FileInputStream(source);
@@ -155,7 +232,8 @@ public final class QuietTtlSaver {
                         resolver.update(itemUri, cv, null, null);
                     }
                 } else {
-                    File base = Environment.getExternalStoragePublicDirectory(isVideo ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES);
+                    String baseDir = isVideo ? Environment.DIRECTORY_MOVIES : (isVoice ? Environment.DIRECTORY_MUSIC : Environment.DIRECTORY_PICTURES);
+                    File base = Environment.getExternalStoragePublicDirectory(baseDir);
                     File dir = new File(base, "Vayu");
                     if (!dir.exists()) {
                         dir.mkdirs();
@@ -168,22 +246,34 @@ public final class QuietTtlSaver {
                     }
                 }
                 if (VayuConfig.isSaveTtlMediaEnabled()) {
-                    File vaultDst = new File(AyuMessageUtils.getAttachmentsDirectory(), "ttl_" + msg.id + "_" + source.getName());
-                    try (FileInputStream in = new FileInputStream(source);
-                         FileOutputStream out = new FileOutputStream(vaultDst)) {
-                        copy(in, out);
+                    File vaultDir = AyuMessageUtils.getAttachmentsDirectory();
+                    if (vaultDir != null) {
+                        if (!vaultDir.exists()) {
+                            vaultDir.mkdirs();
+                        }
+                        File vaultDst = new File(vaultDir, "ttl_" + msg.id + "_" + source.getName());
+                        try (FileInputStream in = new FileInputStream(source);
+                             FileOutputStream out = new FileOutputStream(vaultDst)) {
+                            copy(in, out);
+                        }
                     }
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
             }
             final boolean ok = saved;
-            AndroidUtilities.runOnUIThread(() -> Toast.makeText(
-                    context,
-                    ok ? (isVideo ? "Media downloaded" : "Image downloaded") : "Media unavailable or expired",
-                    Toast.LENGTH_SHORT
-            ).show());
+            final String label = ok ? (isVideo || isVoice ? "Media downloaded" : "Image downloaded") : "Media unavailable or expired";
+            showToast(appContext, label);
         }).start();
+    }
+
+    private static void showToast(Context context, String text) {
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                Toast.makeText(context, text, Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     private static void copy(FileInputStream in, OutputStream out) throws Exception {

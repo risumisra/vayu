@@ -29,6 +29,8 @@ import androidx.core.math.MathUtils;
 import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 
+import com.barbarik.vayu.config.VayuConfig;
+import com.barbarik.vayu.theme.VayuThemes;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.IconPackType;
 import com.exteragram.messenger.icons.IconManager;
@@ -67,6 +69,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private BackupImageView backupImageView;
     private Theme.ResourcesProvider resourcesProvider;
     private final Paint paintCounterBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paintPureBlackPillStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final AnimatedTextView.AnimatedTextDrawable counter;
 
     private static final int ANIMATOR_ID_IS_SELECTED = 0;
@@ -198,13 +201,22 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float indicatorFactor = useMainTabSelectedIndicator ? indicatorSizeProgress : selectedFactor;
         if (indicatorFactor > 0 && !skipDrawSelector) {
             final float scale;
+            final boolean pureBlack = VayuThemes.isPureBlackActive();
             if (useMainTabSelectedIndicator) {
-                paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, MathUtils.clamp(indicatorFactor, 0, 1)));
+                if (pureBlack) {
+                    paintCounterBackground.setColor(Theme.multAlpha(VayuThemes.PURE_BLACK_PILL_ACTIVE, MathUtils.clamp(indicatorFactor, 0, 1)));
+                } else {
+                    paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, MathUtils.clamp(indicatorFactor, 0, 1)));
+                }
                 MainTabsUiHelper.setMainTabSelectedIndicatorBounds(tmpRectF, viewWidth, getHeight(), indicatorFactor);
                 scale = 1f;
             } else {
                 final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
-                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+                if (pureBlack) {
+                    paintCounterBackground.setColor(Theme.multAlpha(VayuThemes.PURE_BLACK_PILL_ACTIVE, alpha));
+                } else {
+                    paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+                }
                 tmpRectF.set(0, 0, viewWidth, getHeight());
                 scale = MainTabsUiHelper.getSelectedBackgroundScale(selectedFactor);
             }
@@ -213,6 +225,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
             canvas.scale(drawScale, drawScale, tmpRectF.centerX(), tmpRectF.centerY());
             canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+            if (pureBlack) {
+                final float alpha = useMainTabSelectedIndicator ? MathUtils.clamp(indicatorFactor, 0, 1) : AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
+                paintPureBlackPillStroke.setStyle(Paint.Style.STROKE);
+                paintPureBlackPillStroke.setStrokeWidth(dpf2(1f));
+                paintPureBlackPillStroke.setColor(Theme.multAlpha(0xFF34343B, alpha));
+                tmpRectF.inset(dpf2(0.5f), dpf2(0.5f));
+                canvas.drawRoundRect(tmpRectF, r, r, paintPureBlackPillStroke);
+            }
             canvas.restore();
         }
 
@@ -592,6 +612,22 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private void setMainTabStyle() {
         mainNavigationTab = true;
+        updateLabelVisibility();
+        if (!MainTabsUiHelper.isMaterial3NavigationBar()) {
+            return;
+        }
+        useMainTabSelectedIndicator = true;
+        indicatorSizeSpring = MainTabsUiHelper.createMaterial3IndicatorSizeSpring(this, INDICATOR_SIZE_PROGRESS);
+        colorSpring = MainTabsUiHelper.createMaterial3ColorSpring(this, COLOR_PROGRESS);
+        MainTabsUiHelper.applyMaterial3MainTabStyle(textView);
+    }
+
+    public void updateLabelVisibility() {
+        if (!mainNavigationTab) {
+            return;
+        }
+        final boolean shouldHide = !VayuConfig.isShowBottomTabLabelsEnabled();
+        labelHidden = shouldHide;
         imageView.setLayoutParams(LayoutHelper.createFrame(
                 24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabIconTopDp(), 0, 0
         ));
@@ -600,18 +636,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabAvatarTopDp(), 0, 0
             ));
         }
-        if (ExteraConfig.getHideNavigationBarLabels()) {
-            labelHidden = true;
-            textView.setVisibility(GONE);
+        textView.setVisibility(shouldHide ? GONE : VISIBLE);
+        if (shouldHide) {
             setContentDescription(textView.getText());
+        } else {
+            textView.setEllipsize(TextUtils.TruncateAt.END);
+            textView.setIncludeFontPadding(false);
         }
-        if (!MainTabsUiHelper.isMaterial3NavigationBar()) {
-            return;
-        }
-        useMainTabSelectedIndicator = true;
-        indicatorSizeSpring = MainTabsUiHelper.createMaterial3IndicatorSizeSpring(this, INDICATOR_SIZE_PROGRESS);
-        colorSpring = MainTabsUiHelper.createMaterial3ColorSpring(this, COLOR_PROGRESS);
-        MainTabsUiHelper.applyMaterial3MainTabStyle(textView);
+        requestLayout();
+        invalidate();
     }
 
     public void updateUserAvatar(int currentAccount) {

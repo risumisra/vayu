@@ -339,6 +339,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void onResume() {
         super.onResume();
         blur3_updateColors();
+        refreshTabLabelsAndStyle();
         checkUi_tabsPosition();
         checkUi_fadeView();
         checkContactsTabBadge();
@@ -1287,6 +1288,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (tabs != null && tabs[INDEX_PROFILE] != null) {
                 tabs[INDEX_PROFILE].updateUserAvatar(currentAccount);
             }
+            refreshTabLabelsAndStyle();
         } else if (id == NotificationCenter.contactsPermissionBadgeCheck) {
             checkContactsTabBadge();
         } else  if (id == NotificationCenter.proxySettingsChanged) {
@@ -1624,6 +1626,22 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3SourceColor.setColor(getEstBackgroundColor());
         if (fadeView != null) {
             fadeView.invalidate();
+        }
+    }
+
+    public void refreshTabLabelsAndStyle() {
+        if (tabs != null) {
+            for (GlassTabView tabView : tabs) {
+                if (tabView != null) {
+                    tabView.updateLabelVisibility();
+                }
+            }
+        }
+        if (tabsView != null && tabsViewWrapper != null) {
+            MainTabsUiHelper.applyTabsLayoutStyle(tabsView);
+            MainTabsUiHelper.applyTabsBottomInset(tabsView, tabsViewWrapper, insetLeft, insetRight, navigationBarHeight);
+            tabsView.requestLayout();
+            tabsView.invalidate();
         }
     }
 

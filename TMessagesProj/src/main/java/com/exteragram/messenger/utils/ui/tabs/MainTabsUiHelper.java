@@ -33,6 +33,8 @@ import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 
+import com.barbarik.vayu.config.VayuConfig;
+import com.barbarik.vayu.theme.VayuThemes;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.utils.ui.material.Material3Tokens;
@@ -78,7 +80,7 @@ public final class MainTabsUiHelper {
     }
 
     private static int getMaterial3ContainerHeightDp() {
-        return ExteraConfig.getHideNavigationBarLabels() ? MATERIAL3_NAV_BAR_ICON_ONLY_CONTAINER_HEIGHT_DP : MATERIAL3_NAV_BAR_CONTAINER_HEIGHT_DP;
+        return !VayuConfig.isShowBottomTabLabelsEnabled() ? MATERIAL3_NAV_BAR_ICON_ONLY_CONTAINER_HEIGHT_DP : MATERIAL3_NAV_BAR_CONTAINER_HEIGHT_DP;
     }
 
     public static int getTabsViewHeightDp() {
@@ -183,7 +185,7 @@ public final class MainTabsUiHelper {
     }
 
     private static float getMaterial3IndicatorTopDp() {
-        return ExteraConfig.getHideNavigationBarLabels()
+        return !VayuConfig.isShowBottomTabLabelsEnabled()
                 ? (getMaterial3ContainerHeightDp() - MATERIAL3_NAV_BAR_ACTIVE_INDICATOR_HEIGHT_DP) / 2f
                 : MATERIAL3_NAV_BAR_ITEM_PADDING_VERTICAL_DP;
     }
@@ -192,7 +194,7 @@ public final class MainTabsUiHelper {
         if (isMaterial3NavigationBar()) {
             return getMaterial3IndicatorTopDp() + (MATERIAL3_NAV_BAR_ACTIVE_INDICATOR_HEIGHT_DP - MAIN_TAB_ICON_SIZE_DP) / 2f;
         }
-        return ExteraConfig.getHideNavigationBarLabels()
+        return !VayuConfig.isShowBottomTabLabelsEnabled()
                 ? (FLOATING_TAB_HEIGHT_DP - MAIN_TAB_ICON_SIZE_DP) / 2f
                 : FLOATING_TAB_ICON_TOP_DP;
     }
@@ -268,6 +270,12 @@ public final class MainTabsUiHelper {
                     .setStrokeColorBottom(0, 0)
                     .setStrokeColorFull(0, 0)
                     .setStrokeWidth(0, 0);
+        } else if (VayuThemes.isPureBlackActive()) {
+            builder
+                    .setStrokeColorTop(0xFF222226, 0xFF222226)
+                    .setStrokeColorBottom(0xFF222226, 0xFF222226)
+                    .setStrokeColorFull(0xFF222226, 0xFF222226)
+                    .setStrokeWidth(dpf2(1f), dpf2(1f));
         } else {
             builder
                     .setStrokeColorTop(0x11000000, 0x06FFFFFF)
