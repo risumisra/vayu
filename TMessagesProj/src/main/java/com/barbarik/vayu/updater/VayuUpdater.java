@@ -52,9 +52,38 @@ public final class VayuUpdater {
     private VayuUpdater() {
     }
 
+    private static final long STARTUP_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private static boolean checkedThisSession = false;
+
+    public static String getCurrentVersionLabel(android.content.Context context) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            return BuildConfig.VERSION_NAME + " (" + PackageInfoCompat.getLongVersionCode(info) + ")";
+        } catch (Exception ignored) {
+            return BuildConfig.VERSION_NAME;
+        }
+    }
+
+    public static void checkForUpdatesOnStartup(Activity activity) {
+        if (activity == null || checkedThisSession || !VayuConfig.isSilentUpdateCheckEnabled()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long last = VayuConfig.getLastUpdateCheckTimeMs();
+        if (last > 0L && (now - last) < STARTUP_CHECK_INTERVAL_MS) {
+            return;
+        }
+        checkedThisSession = true;
+        VayuConfig.setLastUpdateCheckTimeMs(now);
+        checkForUpdates(activity, false);
+    }
+
     public static void checkForUpdates(Activity activity, boolean showNoUpdateToast) {
         if (activity == null) {
             return;
+        }
+        if (showNoUpdateToast) {
+            Toast.makeText(activity, "Checking for updates...", Toast.LENGTH_SHORT).show();
         }
         String slug = VayuConfig.getUpdaterRepoSlug();
         String apiUrl = "https://api.github.com/repos/" + slug + "/releases/latest";
@@ -123,8 +152,11 @@ public final class VayuUpdater {
                         }
                         if (!newer) {
                             if (showNoUpdateToast) {
-                                Toast.makeText(activity, "Vayu is up to date (v" + BuildConfig.VERSION_NAME + ")", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(activity, "Vayu is up to date (" + getCurrentVersionLabel(activity) + ")", Toast.LENGTH_SHORT).show();
                             }
+                            return;
+                        }
+                        if (!showNoUpdateToast && tag.equalsIgnoreCase(VayuConfig.getSkippedUpdateTag())) {
                             return;
                         }
                         String sizeLabel = fSize > 0 ? String.format(Locale.US, "%.1f MB", fSize / (1024f * 1024f)) : "arm64-v8a";
@@ -132,6 +164,7 @@ public final class VayuUpdater {
                         new AlertDialog.Builder(activity)
                                 .setTitle("Update Available")
                                 .setMessage(body)
+                                .setNeutralButton("Skip this version", (d, w) -> VayuConfig.setSkippedUpdateTag(tag))
                                 .setNegativeButton("Later", null)
                                 .setPositiveButton("Download & Install", (d, w) -> startDownload(activity, fUrl, fName, fSize, fSha))
                                 .show();

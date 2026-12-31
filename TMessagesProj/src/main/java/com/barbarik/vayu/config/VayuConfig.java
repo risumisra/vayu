@@ -33,7 +33,7 @@ public final class VayuConfig {
     public static final int ACCENT_SLATE = 2;
 
     public static final String APP_NAME = "Vayu";
-    public static final String ATTRIBUTION_TEXT = "Vayu built with \u2764\uFE0F by Barbarik";
+    public static final String ATTRIBUTION_TEXT = "Vayu built with love by Barbarik";
     public static final String WEBSITE_URL = "https://vayu.barbarik.dev";
     public static final String GITHUB_REPO_URL = "https://github.com/risumisra/vayu";
     public static final String RELEASES_API_URL = "https://api.github.com/repos/risumisra/vayu/releases/latest";
@@ -517,5 +517,21 @@ public final class VayuConfig {
 
     public static void setAnalyticsBackfillDone(boolean value) {
         getPrefs().edit().putBoolean("analytics_backfill_done_v1", value).apply();
+    }
+
+    public static String getSkippedUpdateTag() {
+        return getPrefs().getString("skipped_update_tag", "");
+    }
+
+    public static void setSkippedUpdateTag(String tag) {
+        getPrefs().edit().putString("skipped_update_tag", tag == null ? "" : tag.trim()).apply();
+    }
+
+    public static long getLastUpdateCheckTimeMs() {
+        return getPrefs().getLong("last_update_check_ms", 0L);
+    }
+
+    public static void setLastUpdateCheckTimeMs(long ms) {
+        getPrefs().edit().putLong("last_update_check_ms", ms).apply();
     }
 }

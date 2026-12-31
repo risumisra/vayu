@@ -3,11 +3,13 @@ package com.barbarik.vayu.theme;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.animation.OvershootInterpolator;
 
 import com.barbarik.vayu.config.VayuConfig;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.ui.ActionBar.Theme;
@@ -20,13 +22,27 @@ public final class VayuThemes {
     public static final int ACCENT_MONOCHROME_COLOR = Color.parseColor("#F4F4F5");
     public static final int ACCENT_TEAL_COLOR = Color.parseColor("#14B8A6");
     public static final int ACCENT_SLATE_COLOR = Color.parseColor("#94A3B8");
-    private static final int PURE_BLACK = 0xFF000000;
-    private static final int PURE_BLACK_DIVIDER = 0xFF1C1C1C;
-    private static final int PURE_BLACK_BUBBLE_IN = 0xFF141414;
-    private static final int PURE_BLACK_BUBBLE_OUT = 0xFF262626;
-    private static final int MONO_WHITE = 0xFFFFFFFF;
-    private static final int MONO_GREY = 0xFF8E8E93;
-    private static final int MONO_TRACK_OFF = 0xFF52525B;
+
+    public static final int PURE_BLACK_CANVAS = 0xFF000000;
+    public static final int PURE_BLACK_CARD = 0xFF0E0E10;
+    public static final int PURE_BLACK_CARD_BORDER = 0xFF1E1E22;
+    public static final int PURE_BLACK_DIVIDER = 0xFF1B1B1F;
+    public static final int PURE_BLACK_BUBBLE_IN = 0xFF121215;
+    public static final int PURE_BLACK_BUBBLE_OUT = 0xFF242429;
+    public static final int PURE_BLACK_SURFACE_ELEVATED = 0xFF161619;
+    public static final int PURE_BLACK_REPLY_BG = 0xFF1B1B20;
+    public static final int PURE_BLACK_REACTION_BG = 0xFF18181B;
+    public static final int PURE_BLACK_REACTION_ACTIVE = 0xFF2E2E34;
+    public static final int PURE_BLACK_PILL_ACTIVE = 0xFF202024;
+    public static final int PURE_BLACK_TRACK_OFF = 0xFF1A1A1E;
+    public static final int PURE_BLACK_TEXT_PRIMARY = 0xFFF5F5F7;
+    public static final int PURE_BLACK_TEXT_SECONDARY = 0xFF8E8E93;
+    public static final int PURE_BLACK_TEXT_MUTED = 0xFF71717A;
+    public static final int PURE_BLACK_TEXT_BRIGHT = 0xFFD4D4D8;
+    public static final int MONO_WHITE = 0xFFFFFFFF;
+    public static final int MONO_BLACK = 0xFF000000;
+    public static final int MONO_GREY = 0xFF8E8E93;
+    public static final int MONO_TRACK_OFF = 0xFF52525B;
 
     private VayuThemes() {
     }
@@ -91,13 +107,30 @@ public final class VayuThemes {
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, true, false, false, false);
     }
 
+    public static boolean isPureBlackActive() {
+        return Theme.isCurrentThemeDark() && VayuConfig.getThemeMode() == VayuConfig.THEME_MODE_PURE_BLACK;
+    }
+
+    public static GradientDrawable createSectionCardDrawable(boolean topRounded, boolean bottomRounded) {
+        float r = AndroidUtilities.dp(16);
+        float topR = topRounded ? r : 0f;
+        float botR = bottomRounded ? r : 0f;
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(isPureBlackActive() ? PURE_BLACK_CARD : Theme.getColor(Theme.key_windowBackgroundWhite));
+        d.setCornerRadii(new float[]{topR, topR, topR, topR, botR, botR, botR, botR});
+        if (isPureBlackActive()) {
+            d.setStroke(Math.max(1, AndroidUtilities.dp(0.8f)), PURE_BLACK_CARD_BORDER);
+        }
+        return d;
+    }
+
     public static boolean hasOverride(int key) {
         if (!Theme.isCurrentThemeDark()) {
             return false;
         }
         boolean pureBlack = VayuConfig.getThemeMode() == VayuConfig.THEME_MODE_PURE_BLACK;
         boolean mono = pureBlack || VayuConfig.getThemeAccentPreset() == VayuConfig.ACCENT_MONOCHROME;
-        if (pureBlack && isPureBlackSurfaceKey(key)) {
+        if (pureBlack && isPureBlackSurfaceOrChatKey(key)) {
             return true;
         }
         return mono && isMonochromeAccentKey(key);
@@ -110,34 +143,122 @@ public final class VayuThemes {
         boolean pureBlack = VayuConfig.getThemeMode() == VayuConfig.THEME_MODE_PURE_BLACK;
         boolean mono = pureBlack || VayuConfig.getThemeAccentPreset() == VayuConfig.ACCENT_MONOCHROME;
         if (pureBlack) {
-            if (key == Theme.key_divider || key == Theme.key_windowBackgroundGrayShadow || key == Theme.key_actionBarDefaultSubmenuSeparator) {
+            if (key == Theme.key_windowBackgroundGray
+                    || key == Theme.key_actionBarDefault
+                    || key == Theme.key_actionBarDefaultArchived
+                    || key == Theme.key_chat_wallpaper
+                    || key == Theme.key_chat_wallpaper_gradient_to1
+                    || key == Theme.key_chat_wallpaper_gradient_to2
+                    || key == Theme.key_chat_wallpaper_gradient_to3
+                    || key == Theme.key_chats_menuBackground
+                    || key == Theme.key_chats_menuTopBackground
+                    || key == Theme.key_chats_menuTopBackgroundCats
+                    || key == Theme.key_profile_actionBackground) {
+                return PURE_BLACK_CANVAS;
+            }
+            if (key == Theme.key_windowBackgroundWhite
+                    || key == Theme.key_dialogBackground
+                    || key == Theme.key_dialogBackgroundGray
+                    || key == Theme.key_actionBarDefaultSubmenuBackground
+                    || key == Theme.key_chat_messagePanelBackground
+                    || key == Theme.key_player_background
+                    || key == Theme.key_inappPlayerBackground) {
+                return PURE_BLACK_CARD;
+            }
+            if (key == Theme.key_divider
+                    || key == Theme.key_windowBackgroundGrayShadow
+                    || key == Theme.key_actionBarDefaultSubmenuSeparator) {
                 return PURE_BLACK_DIVIDER;
             }
-            if (key == Theme.key_chat_inBubble) {
+            if (key == Theme.key_chat_inBubble || key == Theme.key_chat_inBubbleSelected) {
                 return PURE_BLACK_BUBBLE_IN;
             }
-            if (key == Theme.key_chat_outBubble) {
-                return PURE_BLACK_BUBBLE_OUT;
+            if (key == Theme.key_chat_outBubble
+                    || key == Theme.key_chat_outBubbleSelected
+                    || key == Theme.key_chat_outBubbleGradient1
+                    || key == Theme.key_chat_outBubbleGradient2
+                    || key == Theme.key_chat_outBubbleGradient3) {
+                return key == Theme.key_chat_outBubble || key == Theme.key_chat_outBubbleSelected ? PURE_BLACK_BUBBLE_OUT : 0;
             }
-            if (key == Theme.key_chat_messageTextIn || key == Theme.key_chat_messageTextOut) {
+            if (key == Theme.key_chat_outBubbleGradientAnimated) {
+                return 0;
+            }
+            if (key == Theme.key_chat_messageTextIn) {
+                return 0xFFF4F4F5;
+            }
+            if (key == Theme.key_chat_messageTextOut || key == Theme.key_actionBarDefaultTitle) {
                 return MONO_WHITE;
             }
-            if (isPureBlackSurfaceKey(key)) {
-                return PURE_BLACK;
+            if (key == Theme.key_windowBackgroundWhiteBlackText) {
+                return PURE_BLACK_TEXT_PRIMARY;
+            }
+            if (key == Theme.key_chat_inTimeText || key == Theme.key_chat_inViews || key == Theme.key_chat_inSentClock) {
+                return PURE_BLACK_TEXT_MUTED;
+            }
+            if (key == Theme.key_chat_outTimeText
+                    || key == Theme.key_chat_outViews
+                    || key == Theme.key_chat_outSentClock
+                    || key == Theme.key_chat_outSentCheck
+                    || key == Theme.key_chat_outSentCheckRead
+                    || key == Theme.key_chat_outSentCheckSelected
+                    || key == Theme.key_chat_outSentCheckReadSelected) {
+                return PURE_BLACK_TEXT_BRIGHT;
+            }
+            if (key == Theme.key_chat_inReplyLine || key == Theme.key_chat_outReplyLine || key == Theme.key_chat_outReplyLine2) {
+                return PURE_BLACK_TEXT_BRIGHT;
+            }
+            if (key == Theme.key_chat_inReplyNameText || key == Theme.key_chat_outReplyNameText || key == Theme.key_chat_messageLinkIn || key == Theme.key_chat_messageLinkOut) {
+                return 0xFFE4E4E7;
+            }
+            if (key == Theme.key_chat_inReplyMessageText || key == Theme.key_chat_outReplyMessageText) {
+                return PURE_BLACK_TEXT_SECONDARY;
+            }
+            if (key == Theme.key_chat_serviceBackground || key == Theme.key_chat_serviceBackgroundSelected
+                    || key == Theme.key_chat_topPanelBackground || key == Theme.key_chat_goDownButton) {
+                return PURE_BLACK_SURFACE_ELEVATED;
+            }
+            if (key == Theme.key_chat_serviceText || key == Theme.key_chat_topPanelTitle || key == Theme.key_chat_topPanelMessage) {
+                return 0xFFF4F4F5;
+            }
+            if (key == Theme.key_chat_topPanelLine) {
+                return PURE_BLACK_TEXT_BRIGHT;
+            }
+            if (key == Theme.key_glass_tabSelected) {
+                return PURE_BLACK_PILL_ACTIVE;
+            }
+            if (key == Theme.key_glass_tabSelectedText) {
+                return MONO_WHITE;
+            }
+            if (key == Theme.key_glass_tabUnselected) {
+                return PURE_BLACK_TEXT_MUTED;
+            }
+            if (key == Theme.key_chats_onlineCircle || key == Theme.key_chats_nameMessage) {
+                return PURE_BLACK_TEXT_BRIGHT;
+            }
+            if (key == Theme.key_switchTrack || key == Theme.key_switch2Track || key == Theme.key_switchTrackBlue) {
+                return PURE_BLACK_TRACK_OFF;
+            }
+            if (key == Theme.key_switchTrackBlueThumbChecked) {
+                return 0xFF09090B;
             }
         }
         if (mono) {
             if (key == Theme.key_chats_actionIcon
                     || key == Theme.key_checkboxSquareCheck
                     || key == Theme.key_featuredStickers_buttonText
-                    || key == Theme.key_chats_unreadCounterText) {
-                return PURE_BLACK;
+                    || key == Theme.key_chats_unreadCounterText
+                    || key == Theme.key_chat_messagePanelVoicePressed
+                    || key == Theme.key_chat_goDownButtonCounter) {
+                return MONO_BLACK;
             }
             if (key == Theme.key_switchTrack || key == Theme.key_switch2Track || key == Theme.key_switchTrackBlue || key == Theme.key_checkboxSquareUnchecked) {
                 return MONO_TRACK_OFF;
             }
             if (key == Theme.key_windowBackgroundWhiteGrayText || key == Theme.key_windowBackgroundWhiteGrayText2 || key == Theme.key_dialogTextGray2) {
                 return MONO_GREY;
+            }
+            if (key == Theme.key_windowBackgroundWhiteBlueHeader) {
+                return PURE_BLACK_TEXT_SECONDARY;
             }
             if (isMonochromeAccentKey(key)) {
                 return MONO_WHITE;
@@ -146,12 +267,15 @@ public final class VayuThemes {
         return fallback;
     }
 
-    private static boolean isPureBlackSurfaceKey(int key) {
+    private static boolean isPureBlackSurfaceOrChatKey(int key) {
         return key == Theme.key_windowBackgroundWhite
                 || key == Theme.key_windowBackgroundGray
+                || key == Theme.key_windowBackgroundWhiteBlackText
                 || key == Theme.key_actionBarDefault
                 || key == Theme.key_actionBarDefaultArchived
                 || key == Theme.key_actionBarDefaultSubmenuBackground
+                || key == Theme.key_actionBarDefaultSubmenuSeparator
+                || key == Theme.key_actionBarDefaultTitle
                 || key == Theme.key_dialogBackground
                 || key == Theme.key_dialogBackgroundGray
                 || key == Theme.key_chat_messagePanelBackground
@@ -162,16 +286,54 @@ public final class VayuThemes {
                 || key == Theme.key_chats_menuBackground
                 || key == Theme.key_chats_menuTopBackground
                 || key == Theme.key_chats_menuTopBackgroundCats
+                || key == Theme.key_chats_onlineCircle
+                || key == Theme.key_chats_nameMessage
                 || key == Theme.key_player_background
                 || key == Theme.key_inappPlayerBackground
                 || key == Theme.key_profile_actionBackground
                 || key == Theme.key_divider
                 || key == Theme.key_windowBackgroundGrayShadow
-                || key == Theme.key_actionBarDefaultSubmenuSeparator
                 || key == Theme.key_chat_inBubble
+                || key == Theme.key_chat_inBubbleSelected
                 || key == Theme.key_chat_outBubble
+                || key == Theme.key_chat_outBubbleSelected
+                || key == Theme.key_chat_outBubbleGradient1
+                || key == Theme.key_chat_outBubbleGradient2
+                || key == Theme.key_chat_outBubbleGradient3
+                || key == Theme.key_chat_outBubbleGradientAnimated
                 || key == Theme.key_chat_messageTextIn
-                || key == Theme.key_chat_messageTextOut;
+                || key == Theme.key_chat_messageTextOut
+                || key == Theme.key_chat_inTimeText
+                || key == Theme.key_chat_outTimeText
+                || key == Theme.key_chat_inViews
+                || key == Theme.key_chat_outViews
+                || key == Theme.key_chat_inSentClock
+                || key == Theme.key_chat_outSentClock
+                || key == Theme.key_chat_outSentCheck
+                || key == Theme.key_chat_outSentCheckRead
+                || key == Theme.key_chat_outSentCheckSelected
+                || key == Theme.key_chat_outSentCheckReadSelected
+                || key == Theme.key_chat_inReplyLine
+                || key == Theme.key_chat_outReplyLine
+                || key == Theme.key_chat_outReplyLine2
+                || key == Theme.key_chat_inReplyNameText
+                || key == Theme.key_chat_outReplyNameText
+                || key == Theme.key_chat_inReplyMessageText
+                || key == Theme.key_chat_outReplyMessageText
+                || key == Theme.key_chat_messageLinkIn
+                || key == Theme.key_chat_messageLinkOut
+                || key == Theme.key_chat_serviceBackground
+                || key == Theme.key_chat_serviceBackgroundSelected
+                || key == Theme.key_chat_serviceText
+                || key == Theme.key_chat_topPanelBackground
+                || key == Theme.key_chat_topPanelTitle
+                || key == Theme.key_chat_topPanelMessage
+                || key == Theme.key_chat_topPanelLine
+                || key == Theme.key_chat_goDownButton
+                || key == Theme.key_glass_tabSelected
+                || key == Theme.key_glass_tabSelectedText
+                || key == Theme.key_glass_tabUnselected
+                || key == Theme.key_switchTrackBlueThumbChecked;
     }
 
     private static boolean isMonochromeAccentKey(int key) {
@@ -210,6 +372,9 @@ public final class VayuThemes {
                 || key == Theme.key_profile_tabSelectedLine
                 || key == Theme.key_profile_tabSelectedText
                 || key == Theme.key_chat_messagePanelSend
+                || key == Theme.key_chat_messagePanelVoicePressed
+                || key == Theme.key_chat_goDownButtonCounter
+                || key == Theme.key_chat_goDownButtonCounterBackground
                 || key == Theme.key_windowBackgroundWhiteGrayText
                 || key == Theme.key_windowBackgroundWhiteGrayText2
                 || key == Theme.key_dialogTextGray2;

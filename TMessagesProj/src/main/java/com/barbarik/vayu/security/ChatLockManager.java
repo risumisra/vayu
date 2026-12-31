@@ -18,7 +18,6 @@ import androidx.core.view.WindowInsetsCompat;
 import com.barbarik.vayu.config.VayuConfig;
 import com.barbarik.vayu.data.VayuDatabase;
 import com.barbarik.vayu.data.VayuDatabase.ChatLockRecord;
-import com.barbarik.vayu.ui.DecoyChatActivity;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
@@ -28,6 +27,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PasscodeView;
 
@@ -294,7 +294,14 @@ public final class ChatLockManager {
                     } else if (onDecoyEmptyCallback != null) {
                         onDecoyEmptyCallback.run();
                     } else if (host != null) {
-                        host.presentFragment(new DecoyChatActivity(dialogId, chatTitle));
+                        Bundle decoyArgs = new Bundle();
+                        if (dialogId > 0) {
+                            decoyArgs.putLong("user_id", dialogId);
+                        } else {
+                            decoyArgs.putLong("chat_id", -dialogId);
+                        }
+                        decoyArgs.putBoolean("vayu_decoy_session", true);
+                        host.presentFragment(new ChatActivity(decoyArgs));
                     }
                 },
                 () -> {
@@ -325,6 +332,7 @@ public final class ChatLockManager {
 
         private final FrameLayout windowView;
         private final PasscodeView passcodeView;
+        private final boolean autoBiometric;
 
         ChatPasscodeDialog(
                 @NonNull Context context,
@@ -335,6 +343,7 @@ public final class ChatLockManager {
                 boolean allowBiometric
         ) {
             super(context, R.style.TransparentDialog);
+            this.autoBiometric = allowBiometric;
             AndroidUtilities.enableEdgeToEdge(getWindow());
             windowView = new FrameLayout(context);
             ViewCompat.setOnApplyWindowInsetsListener(windowView, (v, insets) -> WindowInsetsCompat.CONSUMED);
@@ -389,6 +398,13 @@ public final class ChatLockManager {
             window.setAttributes(params);
             windowView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_VISIBLE);
             passcodeView.onShow(true, true);
+            if (autoBiometric) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (isShowing()) {
+                        passcodeView.triggerVayuFingerprint();
+                    }
+                }, 180L);
+            }
         }
 
         @Override

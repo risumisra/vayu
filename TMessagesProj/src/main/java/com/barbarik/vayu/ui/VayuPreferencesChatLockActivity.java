@@ -388,8 +388,31 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             Row row = rows.get(position);
+            int hPad = AndroidUtilities.dp(12);
+            RecyclerView.LayoutParams lp = (RecyclerView.LayoutParams) holder.itemView.getLayoutParams();
+            if (lp == null) {
+                lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+            if (row.type == TYPE_HEADER || row.type == TYPE_CHECK || row.type == TYPE_SETTINGS) {
+                boolean prevInCard = position > 0 && isCardType(rows.get(position - 1).type);
+                boolean nextInCard = position + 1 < rows.size() && isCardType(rows.get(position + 1).type);
+                lp.leftMargin = hPad;
+                lp.rightMargin = hPad;
+                lp.topMargin = prevInCard ? 0 : AndroidUtilities.dp(6);
+                lp.bottomMargin = nextInCard ? 0 : AndroidUtilities.dp(2);
+                holder.itemView.setLayoutParams(lp);
+                holder.itemView.setBackground(com.barbarik.vayu.theme.VayuThemes.createSectionCardDrawable(!prevInCard, !nextInCard));
+            } else {
+                lp.leftMargin = 0;
+                lp.rightMargin = 0;
+                lp.topMargin = 0;
+                lp.bottomMargin = 0;
+                holder.itemView.setLayoutParams(lp);
+            }
             if (row.type == TYPE_HEADER) {
-                ((HeaderCell) holder.itemView).setText(row.title);
+                HeaderCell hc = (HeaderCell) holder.itemView;
+                hc.setText(row.title);
+                hc.setTextColor(com.barbarik.vayu.theme.VayuThemes.isPureBlackActive() ? com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_TEXT_SECONDARY : Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
             } else if (row.type == TYPE_CHECK) {
                 ((TextCheckCell) holder.itemView).setTextAndCheck(row.title, row.checked, row.divider);
             } else if (row.type == TYPE_SETTINGS) {
@@ -397,8 +420,18 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
             } else if (row.type == TYPE_INFO) {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                 cell.setText(row.title);
-                cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                if (com.barbarik.vayu.theme.VayuThemes.isPureBlackActive()) {
+                    cell.setBackgroundColor(com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CANVAS);
+                } else {
+                    cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
+                }
+            } else if (row.type == TYPE_SHADOW && com.barbarik.vayu.theme.VayuThemes.isPureBlackActive()) {
+                holder.itemView.setBackgroundColor(com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CANVAS);
             }
+        }
+
+        private boolean isCardType(int type) {
+            return type == TYPE_HEADER || type == TYPE_CHECK || type == TYPE_SETTINGS;
         }
     }
 }

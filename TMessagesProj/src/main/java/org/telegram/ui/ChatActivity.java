@@ -1381,6 +1381,8 @@ public class ChatActivity extends BaseFragment implements
     private boolean forceHistoryEmpty;
     private boolean invalidateChatListViewTopPadding;
     private boolean vayuChatUnlocked = false;
+    private boolean vayuDecoySession = false;
+    private boolean vayuDecoyLoaded = false;
     private long activityResumeTime;
 
     private int transitionAnimationIndex;
@@ -2396,6 +2398,35 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onMessageSend(CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+            if (vayuDecoySession) {
+                String text = message == null ? "" : message.toString().trim();
+                if (!text.isEmpty() && dialog_id != 0L) {
+                    long nowMs = System.currentTimeMillis();
+                    if (com.barbarik.vayu.config.VayuConfig.isKeepDecoySentMessagesEnabled()) {
+                        com.barbarik.vayu.data.VayuDatabase.getInstance().insertDecoyMessage(dialog_id, text, nowMs);
+                    }
+                    TLRPC.TL_message decoyMsg = new TLRPC.TL_message();
+                    decoyMsg.id = -(int) ((nowMs % 900000L) + 1000L);
+                    decoyMsg.dialog_id = dialog_id;
+                    decoyMsg.peer_id = getMessagesController().getPeer(dialog_id);
+                    decoyMsg.from_id = getMessagesController().getPeer(getUserConfig().getClientUserId());
+                    decoyMsg.out = true;
+                    decoyMsg.unread = false;
+                    decoyMsg.date = (int) (nowMs / 1000L);
+                    decoyMsg.message = text;
+                    decoyMsg.flags = 2;
+                    MessageObject mo = new MessageObject(currentAccount, decoyMsg, true, true);
+                    messages.add(0, mo);
+                    if (chatAdapter != null) {
+                        chatAdapter.notifyDataSetChanged();
+                    }
+                    scrollToLastMessage(false, false);
+                }
+                if (chatActivityEnterView != null) {
+                    chatActivityEnterView.setFieldText("");
+                }
+                return;
+            }
             if (chatListItemAnimator != null) {
                 chatActivityEnterViewAnimateFromTop = chatActivityEnterView.getBackgroundTop();
                 if (chatActivityEnterViewAnimateFromTop != 0) {
@@ -2994,6 +3025,10 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public boolean onFragmentCreate() {
         readForwardParams(arguments);
+        vayuDecoySession = arguments != null && arguments.getBoolean("vayu_decoy_session", false);
+        if (vayuDecoySession) {
+            vayuChatUnlocked = true;
+        }
         final long chatId = arguments.getLong("chat_id", 0);
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
@@ -3689,6 +3724,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (vayuDecoySession && !com.barbarik.vayu.config.VayuConfig.isKeepDecoySentMessagesEnabled() && dialog_id != 0L) {
+            com.barbarik.vayu.data.VayuDatabase.getInstance().clearDecoyMessages(dialog_id);
+        }
         com.barbarik.vayu.memory.ChatCacheEvictor.onChatClosed(currentAccount, dialog_id);
         if (swipeActionsHelper != null) {
             swipeActionsHelper.detach();
@@ -21331,12 +21369,12 @@ public class ChatActivity extends BaseFragment implements
         } else if (chatMode == MODE_PINNED) {
             avatarContainer.setTitle(LocaleController.formatPluralString("PinnedMessagesCount", getPinnedMessagesCount()));
         } else if (currentChat != null) {
-            avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title)), currentChat.scam, currentChat.fake, currentChat.verified, false, BadgesController.INSTANCE.getBadge(currentChat), currentChat.emoji_status, animated);
+            avatarContainer.setTitle(com.barbarik.vayu.format.PlainFontsNormalizer.normalizeName(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title)), !currentChat.megagroup), currentChat.scam, currentChat.fake, currentChat.verified, false, BadgesController.INSTANCE.getBadge(currentChat), currentChat.emoji_status, animated);
         } else if (currentUser != null) {
             if (currentUser.self) {
                 avatarContainer.setTitle(LocaleController.getString(R.string.SavedMessages));
             } else {
-                avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), BadgesController.INSTANCE.getBadge(currentUser), !MessagesController.isSupportUser(currentUser) ? currentUser.emoji_status : null, animated);
+                avatarContainer.setTitle(com.barbarik.vayu.format.PlainFontsNormalizer.normalizeName(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), false), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), BadgesController.INSTANCE.getBadge(currentUser), !MessagesController.isSupportUser(currentUser) ? currentUser.emoji_status : null, animated);
             }
         }
         setParentActivityTitle(avatarContainer.getTitleTextView().getText());
@@ -23063,6 +23101,44 @@ public class ChatActivity extends BaseFragment implements
             postponedScrollToLastMessageQueryIndex = 0;
         }
         ArrayList<MessageObject> messArr = (ArrayList<MessageObject>) args[2];
+        if (vayuDecoySession) {
+            if (vayuDecoyLoaded) {
+                endReached[0] = true;
+                endReached[1] = true;
+                return;
+            }
+            vayuDecoyLoaded = true;
+            int keepCount = com.barbarik.vayu.config.VayuConfig.getDecoyVisibleRecentMessages();
+            ArrayList<MessageObject> decoySlice = new ArrayList<>();
+            if (messArr != null && keepCount > 0) {
+                for (int i = 0; i < messArr.size() && decoySlice.size() < keepCount; i++) {
+                    MessageObject item = messArr.get(i);
+                    if (item != null) {
+                        decoySlice.add(item);
+                    }
+                }
+            }
+            if (com.barbarik.vayu.config.VayuConfig.isKeepDecoySentMessagesEnabled() && dialog_id != 0L) {
+                java.util.List<com.barbarik.vayu.data.VayuDatabase.DecoyMessageRecord> savedDecoys = com.barbarik.vayu.data.VayuDatabase.getInstance().getDecoyMessages(dialog_id);
+                for (int i = savedDecoys.size() - 1; i >= 0; i--) {
+                    com.barbarik.vayu.data.VayuDatabase.DecoyMessageRecord rec = savedDecoys.get(i);
+                    TLRPC.TL_message dm = new TLRPC.TL_message();
+                    dm.id = -(int) (Math.abs(rec.id) + 1000L);
+                    dm.dialog_id = dialog_id;
+                    dm.peer_id = getMessagesController().getPeer(dialog_id);
+                    dm.from_id = getMessagesController().getPeer(getUserConfig().getClientUserId());
+                    dm.out = true;
+                    dm.unread = false;
+                    dm.date = (int) (rec.timestampMs / 1000L);
+                    dm.message = rec.text;
+                    dm.flags = 2;
+                    decoySlice.add(0, new MessageObject(currentAccount, dm, true, true));
+                }
+            }
+            messArr = decoySlice;
+            endReached[0] = true;
+            endReached[1] = true;
+        }
         layOutWidgetsForSideMenu(messArr);
 
         boolean universalNotify = false;
@@ -24521,6 +24597,9 @@ public class ChatActivity extends BaseFragment implements
                 headerItem.setSubItemShown(open_direct, ChatObject.isChannel(currentChat) && !ChatObject.isMonoForum(currentChat) && currentChat.linked_monoforum_id != 0 && ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id));
             }
         } else if (id == NotificationCenter.didReceiveNewMessages) {
+            if (vayuDecoySession) {
+                return;
+            }
             FileLog.d("ChatActivity didReceiveNewMessages start");
             long did = (Long) args[0];
             ArrayList<MessageObject> arr = (ArrayList<MessageObject>) args[1];
@@ -32528,7 +32607,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
-        if (dialog_id != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(dialog_id) && !vayuChatUnlocked && !com.barbarik.vayu.security.ChatLockManager.consumeJustUnlocked(dialog_id)) {
+        if (dialog_id != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(dialog_id) && !vayuDecoySession && !vayuChatUnlocked && !com.barbarik.vayu.security.ChatLockManager.consumeJustUnlocked(dialog_id)) {
             if (fragmentView != null) {
                 fragmentView.setVisibility(View.INVISIBLE);
             }
@@ -32538,9 +32617,15 @@ public class ChatActivity extends BaseFragment implements
                     fragmentView.setVisibility(View.VISIBLE);
                 }
             }, () -> {
-                String t = currentChat != null ? currentChat.title : (currentUser != null ? UserObject.getUserName(currentUser) : "Chat");
                 if (getParentLayout() != null) {
-                    getParentLayout().presentFragment(new com.barbarik.vayu.ui.DecoyChatActivity(dialog_id, t), true);
+                    android.os.Bundle decoyArgs = new android.os.Bundle();
+                    if (dialog_id > 0) {
+                        decoyArgs.putLong("user_id", dialog_id);
+                    } else {
+                        decoyArgs.putLong("chat_id", -dialog_id);
+                    }
+                    decoyArgs.putBoolean("vayu_decoy_session", true);
+                    getParentLayout().presentFragment(new ChatActivity(decoyArgs), true);
                 } else {
                     finishFragment();
                 }

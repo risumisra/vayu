@@ -86,6 +86,26 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         return fragmentView
     }
 
+    private fun buildFooterWithHeart(context: Context): CharSequence {
+        val text = "Vayu built with \u2665 by Barbarik"
+        val heartIdx = text.indexOf('\u2665')
+        val ssb = android.text.SpannableStringBuilder(text)
+        val raw = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_vayu_heart)?.mutate()
+        if (raw != null && heartIdx >= 0) {
+            val tint = if (org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) 0xFFA1A1AA.toInt() else 0xFF71717A.toInt()
+            raw.setColorFilter(android.graphics.PorterDuffColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN))
+            val size = AndroidUtilities.dp(13f)
+            raw.setBounds(0, 0, size, size)
+            val span = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                android.text.style.ImageSpan(raw, android.text.style.ImageSpan.ALIGN_CENTER)
+            } else {
+                android.text.style.ImageSpan(raw, android.text.style.ImageSpan.ALIGN_BOTTOM)
+            }
+            ssb.setSpan(span, heartIdx, heartIdx + 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return ssb
+    }
+
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asCustomShadow(headerSettingsCell, 198).setId(PreferenceItem.HEADER_CELL.id))
 
@@ -99,8 +119,10 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("About Vayu"))
-        items.add(uButton(PreferenceItem.SOURCE_CODE, "Vayu", R.drawable.msg_info, "GitHub", showDivider = false, linkAlias = "sourceCode"))
-        items.add(UItem.asShadow(com.barbarik.vayu.config.VayuConfig.ATTRIBUTION_TEXT))
+        items.add(uButton(PreferenceItem.SOURCE_CODE, "Vayu", R.drawable.msg_info, "GitHub", showDivider = true, linkAlias = "sourceCode"))
+        items.add(uButton(PreferenceItem.CROWDIN, "Website", R.drawable.msg_link, "vayu.barbarik.dev", showDivider = false, linkAlias = "website"))
+        val ctx = parentActivity ?: org.telegram.messenger.ApplicationLoader.applicationContext
+        items.add(UItem.asShadow(buildFooterWithHeart(ctx)))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {

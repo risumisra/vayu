@@ -1460,6 +1460,10 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         pinAnimator.start();
     }
 
+    public void triggerVayuFingerprint() {
+        checkFingerprint();
+    }
+
     protected void checkFingerprint() {
         if (dismissing) return;
         if (Build.VERSION.SDK_INT < 23) {

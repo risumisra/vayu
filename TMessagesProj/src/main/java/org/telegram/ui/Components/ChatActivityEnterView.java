@@ -16439,9 +16439,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         private int countColor;
 
         public void updateColors() {
-            int color = isNewDesignSendButton ? Theme.isCurrentThemeMonet(resourcesProvider) ? Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider) : Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            int bgColor = Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            int highContrastIcon = ColorUtils.calculateLuminance(bgColor) > 0.55 ? 0xFF000000 : 0xFFFFFFFF;
+            int color = isNewDesignSendButton ? highContrastIcon : bgColor;
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
-            int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
+            int inverseColor = isNewDesignSendButton ? highContrastIcon : Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
             if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
                 drawableColor = color;
                 inactiveDrawableColor = c;
@@ -16451,12 +16453,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                 inactiveDrawable.setColorFilter(new PorterDuffColorFilter(Color.argb(0xb4, Color.red(c), Color.green(c), Color.blue(c)), PorterDuff.Mode.SRC_IN));
                 drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseColor, PorterDuff.Mode.SRC_IN));
             }
-            int countTextColor = Theme.isCurrentThemeMonet(resourcesProvider) ? Theme.getColor(Theme.key_chat_messagePanelBackground, resourcesProvider) : 0xFFFFFFFF;
+            int countTextColor = highContrastIcon;
             if (countTextColor != countColor) {
                 count.setTextColor(countColor = countTextColor);
             }
             if (isNewDesignSendButton) {
-                backgroundPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
+                backgroundPaint.setColor(bgColor);
             } else if (shouldDrawBackground()) {
                 backgroundPaint.setColor(getFillColor());
             } else {

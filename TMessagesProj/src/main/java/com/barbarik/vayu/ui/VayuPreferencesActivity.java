@@ -95,6 +95,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_APP_ICONS = 39;
     private static final int ID_SILENT_UPDATE = 40;
     private static final int ID_CHECK_UPDATE = 41;
+    private static final int ID_CLEAR_SKIPPED_UPDATE = 46;
     private static final int ID_ABOUT_SITE = 42;
     private static final int ID_ABOUT_REPO = 43;
     private static final int ID_ABOUT_CHANNEL = 44;
@@ -224,16 +225,26 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(ID_MEMORY_EVICTION, TYPE_CHECK, "Idle Chat Memory Eviction", null, VayuConfig.isMemoryEvictionEnabled(), false));
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
-        rows.add(new Row(0, TYPE_HEADER, "Appearance & Updates", null, false, false));
+        rows.add(new Row(0, TYPE_HEADER, "Appearance", null, false, false));
         if (PluginsController.isPluginEngineSupported()) {
             rows.add(new Row(ID_PLUGINS, TYPE_SETTINGS, "Plugins", "Local only", false, true));
         }
         rows.add(new Row(ID_THEME_MODE, TYPE_SETTINGS, "Theme Mode", VayuThemes.getThemeModeLabel(VayuConfig.getThemeMode()), false, true));
         rows.add(new Row(ID_ACCENT, TYPE_SETTINGS, "Theme Accent Preset", VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()), false, true));
         rows.add(new Row(ID_SEND_FLY, TYPE_CHECK, "Send-Message Fly Animation", null, VayuConfig.isSendFlyAnimationEnabled(), true));
-        rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, true));
-        rows.add(new Row(ID_SILENT_UPDATE, TYPE_CHECK, "Silent Startup Update Check", null, VayuConfig.isSilentUpdateCheckEnabled(), true));
-        rows.add(new Row(ID_CHECK_UPDATE, TYPE_SETTINGS, "Check for Updates", VayuConfig.getUpdaterRepoSlug(), false, false));
+        rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, false));
+        rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
+
+        rows.add(new Row(0, TYPE_HEADER, "Updates", null, false, false));
+        String versionLabel = getParentActivity() != null ? VayuUpdater.getCurrentVersionLabel(getParentActivity()) : "";
+        rows.add(new Row(0, TYPE_SETTINGS, "Current Version", versionLabel, false, true));
+        rows.add(new Row(ID_CHECK_UPDATE, TYPE_SETTINGS, "Check for Updates", VayuConfig.getUpdaterRepoSlug(), false, true));
+        String skippedTag = VayuConfig.getSkippedUpdateTag();
+        boolean hasSkipped = skippedTag != null && !skippedTag.isEmpty();
+        rows.add(new Row(ID_SILENT_UPDATE, TYPE_CHECK, "Auto-Check on Startup", null, VayuConfig.isSilentUpdateCheckEnabled(), hasSkipped));
+        if (hasSkipped) {
+            rows.add(new Row(ID_CLEAR_SKIPPED_UPDATE, TYPE_SETTINGS, "Clear Skipped Version", skippedTag, false, false));
+        }
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "About", null, false, false));
@@ -512,6 +523,11 @@ public final class VayuPreferencesActivity extends BaseFragment {
                     VayuUpdater.checkForUpdates(getParentActivity(), true);
                 }
                 break;
+            case ID_CLEAR_SKIPPED_UPDATE:
+                VayuConfig.setSkippedUpdateTag("");
+                Toast.makeText(context, "Skipped version cleared", Toast.LENGTH_SHORT).show();
+                rebuildRows();
+                break;
             case ID_ABOUT_SITE:
                 Browser.openUrl(getParentActivity(), VayuConfig.WEBSITE_URL);
                 break;
@@ -736,8 +752,31 @@ public final class VayuPreferencesActivity extends BaseFragment {
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             Row row = rows.get(position);
+            int hPad = AndroidUtilities.dp(12);
+            RecyclerView.LayoutParams lp = (RecyclerView.LayoutParams) holder.itemView.getLayoutParams();
+            if (lp == null) {
+                lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+            if (row.type == TYPE_HEADER || row.type == TYPE_CHECK || row.type == TYPE_SETTINGS) {
+                boolean prevInCard = position > 0 && isCardType(rows.get(position - 1).type);
+                boolean nextInCard = position + 1 < rows.size() && isCardType(rows.get(position + 1).type);
+                lp.leftMargin = hPad;
+                lp.rightMargin = hPad;
+                lp.topMargin = prevInCard ? 0 : AndroidUtilities.dp(6);
+                lp.bottomMargin = nextInCard ? 0 : AndroidUtilities.dp(2);
+                holder.itemView.setLayoutParams(lp);
+                holder.itemView.setBackground(VayuThemes.createSectionCardDrawable(!prevInCard, !nextInCard));
+            } else {
+                lp.leftMargin = 0;
+                lp.rightMargin = 0;
+                lp.topMargin = 0;
+                lp.bottomMargin = 0;
+                holder.itemView.setLayoutParams(lp);
+            }
             if (row.type == TYPE_HEADER) {
-                ((HeaderCell) holder.itemView).setText(row.title);
+                HeaderCell hc = (HeaderCell) holder.itemView;
+                hc.setText(row.title);
+                hc.setTextColor(VayuThemes.isPureBlackActive() ? VayuThemes.PURE_BLACK_TEXT_SECONDARY : Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
             } else if (row.type == TYPE_CHECK) {
                 ((TextCheckCell) holder.itemView).setTextAndCheck(row.title, row.checked, row.divider);
             } else if (row.type == TYPE_SETTINGS) {
@@ -745,9 +784,19 @@ public final class VayuPreferencesActivity extends BaseFragment {
             } else if (row.type == TYPE_INFO) {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                 cell.setText(row.title);
-                int bgRes = position == rows.size() - 1 ? R.drawable.greydivider_bottom : R.drawable.greydivider;
-                cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, bgRes, Theme.key_windowBackgroundGrayShadow));
+                if (VayuThemes.isPureBlackActive()) {
+                    cell.setBackgroundColor(VayuThemes.PURE_BLACK_CANVAS);
+                } else {
+                    int bgRes = position == rows.size() - 1 ? R.drawable.greydivider_bottom : R.drawable.greydivider;
+                    cell.setBackgroundDrawable(Theme.getThemedDrawableByKey(context, bgRes, Theme.key_windowBackgroundGrayShadow));
+                }
+            } else if (row.type == TYPE_SHADOW && VayuThemes.isPureBlackActive()) {
+                holder.itemView.setBackgroundColor(VayuThemes.PURE_BLACK_CANVAS);
             }
+        }
+
+        private boolean isCardType(int type) {
+            return type == TYPE_HEADER || type == TYPE_CHECK || type == TYPE_SETTINGS;
         }
     }
 }

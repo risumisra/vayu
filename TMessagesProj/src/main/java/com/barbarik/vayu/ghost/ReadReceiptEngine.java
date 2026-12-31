@@ -219,7 +219,7 @@ public final class ReadReceiptEngine {
             return "Read on Reply";
         }
         if (mode == VayuConfig.READ_MODE_GHOST_REPLY) {
-            return "Ghost Reply (Never Read)";
+            return "Ghost Reply";
         }
         return "Normal";
     }
