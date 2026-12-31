@@ -654,7 +654,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 args.putBoolean("reportSpam", parentFragment.hasReportSpam());
                 args.putInt("actionBarColor", getThemedColor(Theme.key_actionBarDefault));
                 args.putInt("navBarColor", parentFragment.getNavigationBarColor());
-                final ProfileActivity fragment = new ProfileActivity(args, sharedMediaPreloader);
+                boolean vayuDecoy = parentFragment.isVayuDecoySession();
+                long targetDid = parentFragment.getDialogId();
+                boolean vayuBlockMedia = vayuDecoy || (com.barbarik.vayu.security.ChatLockManager.isLocked(targetDid) && !com.barbarik.vayu.security.ChatLockManager.isSessionUnlocked(targetDid));
+                if (vayuDecoy) {
+                    args.putBoolean("vayu_decoy_session", true);
+                }
+                final ProfileActivity fragment = new ProfileActivity(args, vayuBlockMedia ? null : sharedMediaPreloader);
                 if (!monoforum) {
                     fragment.setUserInfo(parentFragment.getCurrentUserInfo(), parentFragment.profileChannelMessageFetcher, parentFragment.birthdayAssetsFetcher);
                 }
@@ -672,7 +678,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 args.putLong("topic_id", parentFragment.getThreadMessage().getId());
             }
             args.putInt("navBarColor", parentFragment.getNavigationBarColor());
-            final ProfileActivity fragment = new ProfileActivity(args, sharedMediaPreloader);
+            boolean vayuDecoy = parentFragment.isVayuDecoySession();
+            long targetDid = parentFragment.getDialogId();
+            boolean vayuBlockMedia = vayuDecoy || (com.barbarik.vayu.security.ChatLockManager.isLocked(targetDid) && !com.barbarik.vayu.security.ChatLockManager.isSessionUnlocked(targetDid));
+            if (vayuDecoy) {
+                args.putBoolean("vayu_decoy_session", true);
+            }
+            final ProfileActivity fragment = new ProfileActivity(args, vayuBlockMedia ? null : sharedMediaPreloader);
             if (!monoforum) {
                 fragment.setChatInfo(parentFragment.getCurrentChatInfo());
             }

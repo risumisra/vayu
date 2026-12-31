@@ -1383,6 +1383,18 @@ public class ChatActivity extends BaseFragment implements
     private boolean vayuChatUnlocked = false;
     private boolean vayuDecoySession = false;
     private boolean vayuDecoyLoaded = false;
+    private final Runnable vayuAutoLockCallback = () -> {
+        if (!vayuDecoySession && dialog_id != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(dialog_id)) {
+            vayuChatUnlocked = false;
+            if (fragmentView != null) {
+                fragmentView.setVisibility(View.INVISIBLE);
+            }
+        }
+    };
+
+    public boolean isVayuDecoySession() {
+        return vayuDecoySession;
+    }
     private long activityResumeTime;
 
     private int transitionAnimationIndex;
@@ -3029,6 +3041,7 @@ public class ChatActivity extends BaseFragment implements
         if (vayuDecoySession) {
             vayuChatUnlocked = true;
         }
+        com.barbarik.vayu.security.ChatLockManager.addLockListener(vayuAutoLockCallback);
         final long chatId = arguments.getLong("chat_id", 0);
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
@@ -3724,6 +3737,10 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        com.barbarik.vayu.security.ChatLockManager.removeLockListener(vayuAutoLockCallback);
+        if (!vayuDecoySession && dialog_id != 0L && com.barbarik.vayu.security.ChatLockManager.isLocked(dialog_id)) {
+            com.barbarik.vayu.security.ChatLockManager.lockDialog(dialog_id);
+        }
         if (vayuDecoySession && !com.barbarik.vayu.config.VayuConfig.isKeepDecoySentMessagesEnabled() && dialog_id != 0L) {
             com.barbarik.vayu.data.VayuDatabase.getInstance().clearDecoyMessages(dialog_id);
         }
@@ -9185,6 +9202,9 @@ public class ChatActivity extends BaseFragment implements
         chatScrollHelper.setAnimationCallback(chatScrollHelperCallback);
 
         flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () -> {
+            if (!vayuDecoySession && com.barbarik.vayu.security.ChatLockManager.isLocked(getDialogId())) {
+                return true;
+            }
             if (currentEncryptedChat != null) {
                 return !com.barbarik.vayu.config.VayuConfig.isAllowSecretScreenshotsEnabled();
             }
@@ -32607,7 +32627,10 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
-        if (dialog_id != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(dialog_id) && !vayuDecoySession && !vayuChatUnlocked && !com.barbarik.vayu.security.ChatLockManager.consumeJustUnlocked(dialog_id)) {
+        if (dialog_id != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(dialog_id) && !vayuDecoySession
+                && !com.barbarik.vayu.security.ChatLockManager.isSessionUnlocked(dialog_id)
+                && !com.barbarik.vayu.security.ChatLockManager.consumeJustUnlocked(dialog_id)) {
+            vayuChatUnlocked = false;
             if (fragmentView != null) {
                 fragmentView.setVisibility(View.INVISIBLE);
             }

@@ -17,7 +17,6 @@ package com.exteragram.messenger.preferences.appearance
 import android.content.Context
 import android.os.Build
 import android.view.View
-import com.barbarik.vayu.config.VayuConfig
 import com.exteragram.messenger.*
 import com.exteragram.messenger.appicons.AppIcon
 import com.exteragram.messenger.appicons.AppIconController
@@ -95,9 +94,7 @@ class AppearancePreferencesActivity : BasePreferencesActivity() {
         NEW_NAVIGATION_BAR_STYLE,
         NEW_FAB_STYLE,
         NEW_PROFILE_ACTIONS_STYLE,
-        NEW_PLAYER_STYLE,
-        SHOW_BOTTOM_TAB_LABELS,
-        SHOW_CONTACTS_TAB;
+        NEW_PLAYER_STYLE;
 
         val id: Int = ordinal + 1
     }
@@ -216,11 +213,6 @@ class AppearancePreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(AppearanceItem.PILL_STACK, getString(R.string.PillStackPills), R.drawable.outline_header_search, subtext = getString(R.string.PillStackPillsInfo), linkAlias = "pillStack"))
         items.add(UItem.asShadow())
 
-        items.add(UItem.asHeader("Bottom Navigation Bar"))
-        items.add(uCheck(AppearanceItem.SHOW_BOTTOM_TAB_LABELS, "Show Tab Labels", VayuConfig.isShowBottomTabLabelsEnabled(), linkAlias = "showBottomTabLabels"))
-        items.add(uCheck(AppearanceItem.SHOW_CONTACTS_TAB, "Show Contacts Tab", userConfig.showContactsTab, linkAlias = "showContactsTab"))
-        items.add(UItem.asShadow("Chats and Settings stay visible so navigation is always accessible."))
-
         items.add(UItem.asHeader(getString(R.string.Appearance)))
         items.add(UItem.asCustom(AppearanceItem.FAB_SHAPE.id, fabShapeCell).setLinkAlias("fabShape", this))
         items.add(uCheck(AppearanceItem.USE_SYSTEM_FONTS, getString(R.string.UseSystemFonts), useSystemFonts, linkAlias = "useSystemFonts"))
@@ -300,20 +292,6 @@ class AppearancePreferencesActivity : BasePreferencesActivity() {
                 handleHideAllChatsClick()
             }
             AppearanceItem.APP_NAVIGATION_SETTINGS -> presentFragment(AppNavigationPreferencesActivity())
-            AppearanceItem.SHOW_BOTTOM_TAB_LABELS -> {
-                toggleBooleanSettingAndRefresh(item) {
-                    VayuConfig.setShowBottomTabLabelsEnabled(it)
-                    hideNavigationBarLabels = !it
-                }
-                notificationCenter.postNotificationName(NotificationCenter.mainUserInfoChanged)
-                parentLayout.rebuildFragments(0)
-            }
-            AppearanceItem.SHOW_CONTACTS_TAB -> {
-                val next = !userConfig.showContactsTab
-                userConfig.setShowContactsTab(null, next)
-                item.setChecked(next)
-                listView.adapter?.update(true)
-            }
             AppearanceItem.APP_ICON -> presentFragment(AppIconsActivity())
             AppearanceItem.ICON_PACKS -> presentFragment(IconPacksActivity())
             AppearanceItem.SEPARATED_HEADERS -> {

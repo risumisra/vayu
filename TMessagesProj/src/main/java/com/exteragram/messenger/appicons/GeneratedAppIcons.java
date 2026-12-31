@@ -24,7 +24,7 @@ public final class GeneratedAppIcons {
 
     public static AppIcon[] create() {
         return new AppIcon[]{
-            AppIcon.of("default", "com.barbarik.vayu.DefaultIcon", "always", R.string.AppIconDefault, null, R.string.AppIconDefaultInfo, null, 0, "Vayu", null, R.color.ic_background, true, R.mipmap.ic_launcher_foreground, R.drawable.ic_monochrome),
+            AppIcon.of("default", "com.barbarik.vayu.DefaultIcon", "always", R.string.AppIconDefault, null, R.string.AppIconDefaultInfo, null, 0, "Vayu", null, R.color.ic_background, true, R.drawable.ic_monochrome, R.drawable.ic_monochrome),
             AppIcon.of("winter", "com.barbarik.vayu.WinterIcon", "winter", R.string.AppIconWinter, null, R.string.AppIconWinterInfo, null, 0, "Vayu", null, R.mipmap.ic_launcher_winter_background, false, R.mipmap.ic_launcher_foreground, R.drawable.ic_monochrome),
             AppIcon.of("monet", "com.barbarik.vayu.MonetIcon", "monet", R.string.AppIconMonet, null, R.string.AppIconMonetInfo, null, 0, "Vayu", null, R.color.ic_background_monet, true, R.drawable.ic_foreground_monet, 0),
             AppIcon.of("orbit", "com.barbarik.vayu.OrbitIcon", "always", R.string.AppIconOrbit, null, R.string.AppIconOrbitInfo, null, 0, "Vayu", null, R.color.ic_background, true, R.mipmap.ic_launcher_orbit_foreground, R.drawable.ic_monochrome_orbit),

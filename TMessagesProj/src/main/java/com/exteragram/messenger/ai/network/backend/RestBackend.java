@@ -267,8 +267,8 @@ public class RestBackend implements Backend {
                 .addHeader("Content-Type", "application/json")
                 .addHeader("Authorization", "Bearer " + selectedService.getKey())
                 .addHeader("User-Agent", formatUserAgent())
-                .addHeader("HTTP-Referer", "exteragram.app")
-                .addHeader("X-Title", "exteraGram");
+                .addHeader("HTTP-Referer", "vayu.barbarik.dev")
+                .addHeader("X-Title", "Vayu");
 
         return requestBuilder.post(body).build();
     }

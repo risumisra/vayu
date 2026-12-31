@@ -639,6 +639,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private FrameLayout fragmentContextViewWrapper;
     private DialogsActivityTopPanelLayout topPanelLayout;
     private DialogsActivityTopBubblesFadeView topBubblesFadeView;
+    private View vayuHeaderBlurView;
     private ActiveGiftAuctionsHintCell activeGiftAuctionsHintCell;
     private ExportPanelCell exportPanelCell;
     private DialogsHintCell dialogsHintCell;
@@ -4899,8 +4900,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         topBubblesFadeView = new DialogsActivityTopBubblesFadeView(context);
-        topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        topBubblesFadeView.setColor(com.barbarik.vayu.theme.VayuThemes.isPureBlackActive() ? com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CANVAS : Theme.getColor(Theme.key_windowBackgroundWhite));
         contentView.addView(topBubblesFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.TOP));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            org.telegram.utils.glass.BaseFragmentSimpleGlass vayuSimpleGlass = getBaseSimpleGlass();
+            vayuSimpleGlass.setViews(contentView, viewPages[0].listView, null, resourceProvider);
+            vayuHeaderBlurView = new View(context);
+            vayuHeaderBlurView.setBackground(vayuSimpleGlass.createActionBarFadeDrawable(vayuHeaderBlurView));
+            vayuHeaderBlurView.setClickable(false);
+            vayuHeaderBlurView.setFocusable(false);
+            int headerBlurHeight = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + dp(54);
+            contentView.addView(vayuHeaderBlurView, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, headerBlurHeight, Gravity.TOP));
+        }
 
         searchViewPagerIndex = contentView.getChildCount();
 
@@ -14972,7 +14983,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         topPanelLayout.updateColors();
                     }
                     if (topBubblesFadeView != null) {
-                        topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                        topBubblesFadeView.setColor(com.barbarik.vayu.theme.VayuThemes.isPureBlackActive() ? com.barbarik.vayu.theme.VayuThemes.PURE_BLACK_CANVAS : Theme.getColor(Theme.key_windowBackgroundWhite));
+                    }
+                    if (vayuHeaderBlurView != null) {
+                        getBaseSimpleGlass().updateActionBarFadeDrawable(vayuHeaderBlurView);
                     }
                     if (fragmentContextView != null) {
                         fragmentContextView.updateColors();

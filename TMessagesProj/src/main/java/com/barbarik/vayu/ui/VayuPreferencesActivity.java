@@ -24,13 +24,16 @@ import com.barbarik.vayu.ghost.ReadReceiptEngine;
 import com.barbarik.vayu.panic.PanicController;
 import com.barbarik.vayu.theme.VayuThemes;
 import com.barbarik.vayu.updater.VayuUpdater;
+import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.appicons.ui.AppIconsActivity;
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.ui.PluginsActivity;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -104,6 +107,8 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_ABOUT_CHANNEL = 44;
     private static final int ID_ABOUT_GROUP = 45;
     private static final int ID_ABOUT_LEGAL = 47;
+    private static final int ID_SHOW_BOTTOM_TAB_LABELS = 48;
+    private static final int ID_SHOW_CONTACTS_TAB = 49;
 
     private static final class Row {
         final int id;
@@ -252,6 +257,8 @@ public final class VayuPreferencesActivity extends BaseFragment {
         }
         rows.add(new Row(ID_THEME_MODE, TYPE_SETTINGS, "Theme Mode", VayuThemes.getThemeModeLabel(VayuConfig.getThemeMode()), false, true));
         rows.add(new Row(ID_ACCENT, TYPE_SETTINGS, "Theme Accent Preset", VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()), false, true));
+        rows.add(new Row(ID_SHOW_BOTTOM_TAB_LABELS, TYPE_CHECK, "Show Bottom Tab Labels", null, VayuConfig.isShowBottomTabLabelsEnabled(), true));
+        rows.add(new Row(ID_SHOW_CONTACTS_TAB, TYPE_CHECK, "Show Contacts Tab", null, UserConfig.getInstance(currentAccount).showContactsTab, true));
         rows.add(new Row(ID_SEND_FLY, TYPE_CHECK, "Send-Message Fly Animation", null, VayuConfig.isSendFlyAnimationEnabled(), true));
         rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, false));
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
@@ -521,6 +528,27 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_ACCENT:
                 showAccentPicker(context);
                 break;
+            case ID_SHOW_BOTTOM_TAB_LABELS: {
+                boolean next = !VayuConfig.isShowBottomTabLabelsEnabled();
+                VayuConfig.setShowBottomTabLabelsEnabled(next);
+                ExteraConfig.setHideNavigationBarLabels(!next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                if (parentLayout != null) {
+                    parentLayout.rebuildFragments(0);
+                }
+                break;
+            }
+            case ID_SHOW_CONTACTS_TAB: {
+                boolean next = !UserConfig.getInstance(currentAccount).showContactsTab;
+                UserConfig.getInstance(currentAccount).setShowContactsTab(this, next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
             case ID_SEND_FLY: {
                 boolean next = !VayuConfig.isSendFlyAnimationEnabled();
                 VayuConfig.setSendFlyAnimationEnabled(next);
@@ -815,7 +843,11 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 ((TextSettingsCell) holder.itemView).setTextAndValue(row.title, row.value == null ? "" : row.value, row.divider);
             } else if (row.type == TYPE_INFO) {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                cell.setText(row.title);
+                if (position == rows.size() - 1) {
+                    cell.setText(buildFooterWithHeart(context));
+                } else {
+                    cell.setText(row.title);
+                }
                 if (VayuThemes.isPureBlackActive()) {
                     cell.setBackgroundColor(VayuThemes.PURE_BLACK_CANVAS);
                 } else {
@@ -830,5 +862,24 @@ public final class VayuPreferencesActivity extends BaseFragment {
         private boolean isCardType(int type) {
             return type == TYPE_CHECK || type == TYPE_SETTINGS;
         }
+    }
+
+    private CharSequence buildFooterWithHeart(Context context) {
+        String text = "Vayu built with \u2665 by Barbarik\nZero telemetry, zero external catalogs, zero cloud keys.";
+        int heartIdx = text.indexOf('\u2665');
+        android.text.SpannableStringBuilder ssb = new android.text.SpannableStringBuilder(text);
+        android.graphics.drawable.Drawable raw = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_vayu_heart);
+        if (raw != null && heartIdx >= 0) {
+            raw = raw.mutate();
+            int tint = Theme.isCurrentThemeDark() ? 0xFFA1A1AA : 0xFF71717A;
+            raw.setColorFilter(new android.graphics.PorterDuffColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN));
+            int size = AndroidUtilities.dp(13);
+            raw.setBounds(0, 0, size, size);
+            int align = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? android.text.style.ImageSpan.ALIGN_CENTER
+                    : android.text.style.ImageSpan.ALIGN_BOTTOM;
+            ssb.setSpan(new android.text.style.ImageSpan(raw, align), heartIdx, heartIdx + 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return ssb;
     }
 }

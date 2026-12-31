@@ -443,6 +443,30 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private StickerEmptyView emptyView;
     private boolean sharedMediaLayoutAttached;
     private SharedMediaLayout.SharedMediaPreloader sharedMediaPreloader;
+    private boolean vayuDecoySession = false;
+
+    private long getVayuEffectiveDialogId() {
+        return dialogId != 0 ? dialogId : (userId != 0 ? userId : -chatId);
+    }
+
+    private boolean isVayuMediaBlocked() {
+        if (vayuDecoySession) {
+            return true;
+        }
+        long did = getVayuEffectiveDialogId();
+        return did != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(did) && !com.barbarik.vayu.security.ChatLockManager.isSessionUnlocked(did);
+    }
+
+    private final Runnable vayuProfileLockCallback = () -> {
+        if (!vayuDecoySession && com.barbarik.vayu.security.ChatLockManager.isLocked(getVayuEffectiveDialogId())) {
+            if (sharedMediaLayout != null) {
+                sharedMediaLayout.setVisibility(View.GONE);
+            }
+            if (fragmentView != null) {
+                fragmentView.setVisibility(View.INVISIBLE);
+            }
+        }
+    };
     private boolean preloadedChannelEmojiStatuses;
     private StarRatingView ratingView;
 
@@ -2342,6 +2366,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         openCommonChats = arguments.getBoolean("open_common", false);
         initialStoryAlbum = arguments.getInt("open_story_album_id", -1);
         hasMainTabs = arguments.getBoolean("hasMainTabs", false);
+        vayuDecoySession = arguments.getBoolean("vayu_decoy_session", false);
+        com.barbarik.vayu.security.ChatLockManager.addLockListener(vayuProfileLockCallback);
         if (false && !expandPhoto) {
             expandPhoto = arguments.getBoolean("expandPhoto", false);
             if (expandPhoto) {
@@ -2452,15 +2478,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         navigationBarAnimationColorFrom = arguments.getInt("navBarColor", 0);
 
-        if (sharedMediaPreloader != null && sharedMediaPreloader.getTopicId() != topicId) {
-            sharedMediaPreloader.onDestroy(this);
-            sharedMediaPreloader = null;
-        }
+        if (isVayuMediaBlocked()) {
+            if (sharedMediaPreloader != null) {
+                sharedMediaPreloader.onDestroy(this);
+                sharedMediaPreloader = null;
+            }
+        } else {
+            if (sharedMediaPreloader != null && sharedMediaPreloader.getTopicId() != topicId) {
+                sharedMediaPreloader.onDestroy(this);
+                sharedMediaPreloader = null;
+            }
 
-        if (sharedMediaPreloader == null) {
-            sharedMediaPreloader = new SharedMediaLayout.SharedMediaPreloader(this);
+            if (sharedMediaPreloader == null) {
+                sharedMediaPreloader = new SharedMediaLayout.SharedMediaPreloader(this);
+            }
+            sharedMediaPreloader.addDelegate(this);
         }
-        sharedMediaPreloader.addDelegate(this);
 
         getNotificationCenter().addWeakObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
@@ -2623,6 +2656,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (sharedMediaPreloader != null) {
             sharedMediaPreloader.onDestroy(this);
         }
+        com.barbarik.vayu.security.ChatLockManager.removeLockListener(vayuProfileLockCallback);
         if (sharedMediaPreloader != null) {
             sharedMediaPreloader.removeDelegate(this);
         }
@@ -2802,10 +2836,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         if (layout != null && layout.getParentActivity() != null) {
             flagSecure = new FlagSecureReason(layout.getParentActivity().getWindow(), () -> {
+                long effDid = getVayuEffectiveDialogId();
+                if (!vayuDecoySession && effDid != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(effDid)) {
+                    return true;
+                }
                 if (currentEncryptedChat != null) {
                     return !com.barbarik.vayu.config.VayuConfig.isAllowSecretScreenshotsEnabled();
                 }
-                if (getMessagesController().isRawPeerNoForwards(dialogId != 0 ? dialogId : (userId != 0 ? userId : -chatId))) {
+                if (getMessagesController().isRawPeerNoForwards(effDid)) {
                     return !com.barbarik.vayu.config.VayuConfig.isAllowProtectedScreenshotsEnabled();
                 }
                 return false;
@@ -3966,7 +4004,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             initialTab = SharedMediaLayout.TAB_GROUPUSERS;
         }
         createHeaderBar(context);
-        sharedMediaLayout = new SharedMediaLayout(context, did, sharedMediaPreloader, userInfo != null ? userInfo.common_chats_count : 0, sortedUsers, chatInfo, userInfo, initialTab, initialStoryAlbum, this, this, SharedMediaLayout.VIEW_TYPE_PROFILE_ACTIVITY, resourcesProvider, getBaseSimpleGlass().factory) {
+        if (isVayuMediaBlocked()) {
+            sharedMediaLayout = null;
+        } else {
+            sharedMediaLayout = new SharedMediaLayout(context, did, sharedMediaPreloader, userInfo != null ? userInfo.common_chats_count : 0, sortedUsers, chatInfo, userInfo, initialTab, initialStoryAlbum, this, this, SharedMediaLayout.VIEW_TYPE_PROFILE_ACTIVITY, resourcesProvider, getBaseSimpleGlass().factory) {
             @Override
             protected int processColor(int color) {
                 return dontApplyPeerColor(color, false);
@@ -4114,6 +4155,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         };
         sharedMediaLayout.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.MATCH_PARENT));
+        }
 //        sharedMediaLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         if (userId == 0 || imageUpdater == null || myProfile) {
             musicView = new ProfileMusicView(context, resourcesProvider);
@@ -4299,12 +4341,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             });
             searchItem.setContentDescription(LocaleController.getString(R.string.SearchInSettings));
             searchItem.setSearchFieldHint(LocaleController.getString(R.string.SearchInSettings));
-            sharedMediaLayout.getSearchItem().setVisibility(View.GONE);
-            if (sharedMediaLayout.getSearchOptionsItem() != null) {
-                sharedMediaLayout.getSearchOptionsItem().setVisibility(View.GONE);
-            }
-            if (sharedMediaLayout.getSaveItem() != null) {
-                sharedMediaLayout.getSaveItem().setVisibility(View.GONE);
+            if (sharedMediaLayout != null) {
+                sharedMediaLayout.getSearchItem().setVisibility(View.GONE);
+                if (sharedMediaLayout.getSearchOptionsItem() != null) {
+                    sharedMediaLayout.getSearchOptionsItem().setVisibility(View.GONE);
+                }
+                if (sharedMediaLayout.getSaveItem() != null) {
+                    sharedMediaLayout.getSaveItem().setVisibility(View.GONE);
+                }
             }
             if (expandPhoto) {
                 searchItem.setVisibility(View.GONE);
@@ -6132,7 +6176,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     scrolling = newState != RecyclerView.SCROLL_STATE_IDLE;
                     searchItem.setEnabled(!scrolling && !isPulledDown);
                 }
-                sharedMediaLayout.scrollingByUser = listView.scrollingByUser;
+                if (sharedMediaLayout != null) {
+                    sharedMediaLayout.scrollingByUser = listView.scrollingByUser;
+                }
             }
 
             @Override
@@ -6157,7 +6203,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     creationDateHint.setTranslationY(Math.max(0, creationDateHint.getTranslationY() - dy));
                     creationDateHint.hide();
                 }
-                sharedMediaLayout.setPinnedToTop(sharedMediaLayout.getY() <= 0);
+                if (sharedMediaLayout != null) {
+                    sharedMediaLayout.setPinnedToTop(sharedMediaLayout.getY() <= 0);
+                }
                 updateBottomButtonY();
             }
         });
@@ -6201,7 +6249,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         fwdRestrictedHint.setPadding(dp(8), 0, dp(8), 0);
         fwdRestrictedHint.setGlass(getBaseSimpleGlass().factory);
         frameLayout.addView(fwdRestrictedHint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 150, Gravity.TOP | Gravity.FILL_HORIZONTAL));
-        sharedMediaLayout.setForwardRestrictedHint(fwdRestrictedHint);
+        if (sharedMediaLayout != null) {
+            sharedMediaLayout.setForwardRestrictedHint(fwdRestrictedHint);
+        }
 
         ViewGroup decorView;
         decorView = (ViewGroup) getParentActivity().getWindow().getDecorView();
@@ -6352,7 +6402,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 captureFillPaint.setAlpha((int) (255 * mediaProgress));
                 c.drawRect(p.left, p.top, p.right, Math.min(p.bottom, mediaTop), captureFillPaint);
             }
-            sharedMediaLayout.capturePages(c, p, root);
+            if (sharedMediaLayout != null) {
+                sharedMediaLayout.capturePages(c, p, root);
+            }
             captureHeaderImage(avatarGooey, c, p, root);
             captureHeaderImage(avatarsViewPager, c, p, root);
             // the blur at the bottom of the photo goes on under the action buttons
@@ -6406,6 +6458,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     public void startTabsReorder() {
+        if (sharedMediaLayout == null) {
+            return;
+        }
         sharedMediaLayout.scrollSlidingTextTabStrip.setReordering(true);
         sharedMediaLayout.updateTabs(true);
         bottomButton2Container.setVisibility(View.VISIBLE);
@@ -6417,6 +6472,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void stopTabsReorder() {
+        if (sharedMediaLayout == null) {
+            return;
+        }
         sharedMediaLayout.scrollSlidingTextTabStrip.setReordering(false);
         sharedMediaLayout.sendTabsOrder();
         sharedMediaLayout.updateTabs(true);
@@ -7605,6 +7663,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void openChat() {
+        if (vayuDecoySession) {
+            finishFragmentIfPreviousIsChatActivity();
+            return;
+        }
+        long effDid = getVayuEffectiveDialogId();
+        if (effDid != 0 && com.barbarik.vayu.security.ChatLockManager.isLocked(effDid) && !com.barbarik.vayu.security.ChatLockManager.isSessionUnlocked(effDid)) {
+            com.barbarik.vayu.security.ChatLockManager.guardOpenChat(this, effDid, this::openChat);
+            return;
+        }
         if (userId != 0) {
             if (finishFragmentIfPreviousIsChatActivity()) {
                 return;
@@ -8832,7 +8899,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         if (sharedMediaLayoutAttached) {
-            sharedMediaLayout.setVisibleHeight(listView.getMeasuredHeight() - sharedMediaLayout.getTop());
+            if (sharedMediaLayout != null) {
+                sharedMediaLayout.setVisibleHeight(listView.getMeasuredHeight() - sharedMediaLayout.getTop());
+            }
         }
 
         if (listView.getChildCount() <= 0 || openAnimationInProgress) {
@@ -8888,6 +8957,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     public void updateSelectedMediaTabText() {
         if (sharedMediaLayout == null || onlineTextView == null) {
+            return;
+        }
+        if (sharedMediaLayout == null) {
             return;
         }
         int id = sharedMediaLayout.getClosestTab();
@@ -10315,6 +10387,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (!vayuDecoySession && com.barbarik.vayu.security.ChatLockManager.isLocked(getVayuEffectiveDialogId()) && !com.barbarik.vayu.security.ChatLockManager.isSessionUnlocked(getVayuEffectiveDialogId())) {
+            if (sharedMediaLayout != null) {
+                sharedMediaLayout.setVisibility(View.GONE);
+            }
+            if (fragmentView != null) {
+                fragmentView.setVisibility(View.VISIBLE);
+            }
+            updateRowsIds();
+        }
         mainTabsHiddenByScroll = false;
         hideOnScrollTracker.reset();
         updateMainTabsVisibility();
@@ -11473,7 +11554,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         visibleSortedUsers.clear();
 
         boolean hasMedia = false;
-        if (sharedMediaPreloader != null) {
+        if (!isVayuMediaBlocked() && sharedMediaPreloader != null) {
             int[] lastMediaCount = sharedMediaPreloader.getLastMediaCount();
             for (int a = 0; a < lastMediaCount.length; a++) {
                 if (lastMediaCount[a] > 0) {
@@ -11500,12 +11581,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (!hasMedia && chatInfo != null) {
             hasMedia = chatInfo.stories_pinned_available;
         }
-        if (!hasMedia) {
+        if (!hasMedia && !isVayuMediaBlocked()) {
             if (chatId != 0 && MessagesController.ChannelRecommendations.hasRecommendations(currentAccount, -chatId)) {
                 hasMedia = true;
             } else if (isBot && userId != 0 && MessagesController.ChannelRecommendations.hasRecommendations(currentAccount, userId)) {
                 hasMedia = true;
             }
+        }
+        if (isVayuMediaBlocked()) {
+            hasMedia = false;
         }
 
         if (userId != 0) {
@@ -11733,7 +11817,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     reportDividerRow = rowCount++;
                 }
 
-                if (hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0 || myProfile) {
+                if (!isVayuMediaBlocked() && (hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0 || myProfile)) {
                     sharedMediaRow = rowCount++;
                 } else if (lastSectionRow == -1 && needSendMessage) {
                     sendMessageRow = rowCount++;
@@ -11757,7 +11841,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //                infoEndRowEmpty = rowCount++;
             }
             infoSectionRow = rowCount++;
-            if (hasMedia) {
+            if (!isVayuMediaBlocked() && hasMedia) {
                 sharedMediaRow = rowCount++;
             }
         } else if (chatId != 0) {
@@ -11948,7 +12032,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
 
-            if (hasMedia) {
+            if (!isVayuMediaBlocked() && hasMedia) {
                 sharedMediaRow = rowCount++;
             }
         }
@@ -12338,6 +12422,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             hasCustomPhoto = user.photo != null && user.photo.personal;
+            newString = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeName(newString, false);
             try {
                 newString = Emoji.replaceEmoji(newString, nameTextView.getPaint().getFontMetricsInt(), false);
             } catch (Exception ignore) {
@@ -12672,6 +12757,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     title = chat.title;
                 }
                 if (title != null) {
+                    title = com.barbarik.vayu.format.PlainFontsNormalizer.normalizeName(title, currentChat != null && ChatObject.isChannel(currentChat) && !currentChat.megagroup);
                     try {
                         title = Emoji.replaceEmoji(title, nameTextView.getPaint().getFontMetricsInt(), false);
                     } catch (Exception ignore) {

@@ -32,21 +32,73 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PasscodeView;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class ChatLockManager {
 
-    private static final java.util.Map<Long, Long> justUnlockedDialogs = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Long, Long> justUnlockedDialogs = new ConcurrentHashMap<>();
+    private static final Set<Long> unlockedSessions = ConcurrentHashMap.newKeySet();
+    private static final CopyOnWriteArrayList<Runnable> lockListeners = new CopyOnWriteArrayList<>();
 
     private ChatLockManager() {
     }
 
+    public static void addLockListener(Runnable listener) {
+        if (listener != null && !lockListeners.contains(listener)) {
+            lockListeners.add(listener);
+        }
+    }
+
+    public static void removeLockListener(Runnable listener) {
+        if (listener != null) {
+            lockListeners.remove(listener);
+        }
+    }
+
     public static void markJustUnlocked(long dialogId) {
         justUnlockedDialogs.put(dialogId, System.currentTimeMillis());
+        unlockedSessions.add(dialogId);
     }
 
     public static boolean consumeJustUnlocked(long dialogId) {
         Long ts = justUnlockedDialogs.remove(dialogId);
-        return ts != null && (System.currentTimeMillis() - ts) < 10000L;
+        if (ts != null && (System.currentTimeMillis() - ts) < 10000L) {
+            unlockedSessions.add(dialogId);
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean isSessionUnlocked(long dialogId) {
+        return dialogId != 0L && unlockedSessions.contains(dialogId);
+    }
+
+    public static void lockDialog(long dialogId) {
+        if (dialogId != 0L) {
+            justUnlockedDialogs.remove(dialogId);
+            unlockedSessions.remove(dialogId);
+        }
+    }
+
+    public static void lockAllSessions() {
+        justUnlockedDialogs.clear();
+        unlockedSessions.clear();
+        for (Runnable r : lockListeners) {
+            try {
+                r.run();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    public static void onAppBackgrounded(Activity activity) {
+        lockAllSessions();
+    }
+
+    public static void onScreenOff() {
+        AndroidUtilities.runOnUIThread(ChatLockManager::lockAllSessions);
     }
 
     public static boolean isLocked(long dialogId) {

@@ -7152,6 +7152,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onPause() {
         super.onPause();
+        com.barbarik.vayu.security.ChatLockManager.onAppBackgrounded(this);
         com.barbarik.vayu.panic.PanicController.getInstance().detach(this);
         isResumed = false;
         WidgetMedia.onAppPaused(true);
@@ -7225,6 +7226,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onStop() {
         super.onStop();
+        com.barbarik.vayu.security.ChatLockManager.onAppBackgrounded(this);
         GramWalletStorageAuth.onActivityStopped(this);
         isStarted = false;
         PipCoordinator.getInstance().onActivityStop(this);

@@ -84,22 +84,24 @@ public class AppUtils {
     }
 
     public static int getNotificationColor() {
-        if (true) { // force for now
-            int color = 0;
-            if (Theme.getActiveTheme().hasAccentColors()) {
-                color = Theme.getActiveTheme().getAccentColor(Theme.getActiveTheme().currentAccentId);
+        try {
+            com.exteragram.messenger.appicons.AppIcon selected = com.exteragram.messenger.appicons.AppIconController.getSelectedIcon();
+            String id = selected != null && selected.id != null ? selected.id.toLowerCase(java.util.Locale.US) : "default";
+            if ("sunset".equals(id) || "beta".equals(id)) {
+                return 0xFFE83030;
             }
-            if (color == 0) {
-                color = Theme.getColor(Theme.key_actionBarDefault) | 0xff000000;
+            if ("aurora".equals(id) || "ice_age".equals(id)) {
+                return 0xFF14B8A6;
             }
-            float brightness = AndroidUtilities.computePerceivedBrightness(color);
-            if (brightness >= 0.721f || brightness <= 0.279f) {
-                color = Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader) | 0xff000000;
+            if ("amethyst".equals(id)) {
+                return 0xFF8B5CF6;
             }
-            return color;
-        } else {
-            return ContextCompat.getColor(ApplicationLoader.applicationContext, R.color.ic_background);
+            if ("google".equals(id) || "google26".equals(id) || "nasa".equals(id)) {
+                return 0xFF2563EB;
+            }
+        } catch (Throwable ignored) {
         }
+        return 0xFF111114;
     }
 
     public static boolean isWinter() {
