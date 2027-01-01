@@ -16460,6 +16460,10 @@ public class MessagesController extends BaseController implements NotificationCe
         if (TextUtils.isEmpty(regid) || registeringForPush || getUserConfig().getClientUserId() == 0) {
             return;
         }
+        if (pushType == PushListenerController.PUSH_TYPE_FIREBASE && com.barbarik.vayu.push.VayuPushRelay.shouldInterceptFirebaseRegistration()) {
+            com.barbarik.vayu.push.VayuPushRelay.onFcmToken(ApplicationLoader.applicationContext, regid, false);
+            return;
+        }
         if (getUserConfig().registeredForPush && regid.equals(SharedConfig.pushString)) {
             return;
         }
@@ -16474,7 +16478,7 @@ public class MessagesController extends BaseController implements NotificationCe
         req.token_type = pushType;
         req.token = regid;
         req.no_muted = false;
-        req.secret = SharedConfig.pushAuthKey;
+        req.secret = pushType == com.barbarik.vayu.push.VayuPushRelay.PUSH_TYPE_WEBPUSH ? new byte[0] : SharedConfig.pushAuthKey;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             UserConfig userConfig = UserConfig.getInstance(a);
             if (a != currentAccount && userConfig.isClientActivated()) {

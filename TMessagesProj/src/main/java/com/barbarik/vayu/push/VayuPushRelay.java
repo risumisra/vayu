@@ -72,14 +72,17 @@ public final class VayuPushRelay {
     private static final String KEY_LAST_TG_REG_MS = "last_tg_reg_ms";
     private static final String KEY_REGISTERED_RELAY = "registered_relay";
     private static final String KEY_LAST_ERROR = "last_error";
+    private static final String KEY_LAST_TG_STATUS = "last_tg_status";
 
     public static final int PUSH_TYPE_WEBPUSH = 10;
     private static final long SYNC_INTERVAL_MS = 24L * 60L * 60L * 1000L;
-    private static final long WAKE_LOCK_TIMEOUT_MS = 15_000L;
+    private static final long WAKE_LOCK_TIMEOUT_MS = 12_000L;
+    private static final long WAKE_HOLD_MS = 9_000L;
     private static final int HTTP_TIMEOUT_MS = 8_000;
     private static final String TEST_CHANNEL_ID = "vayu_instant_push_test";
 
     private static volatile boolean syncing = false;
+    private static volatile boolean allowingFallback = false;
 
     private VayuPushRelay() {
     }
@@ -104,6 +107,10 @@ public final class VayuPushRelay {
         return !TextUtils.isEmpty(getRelayBaseUrl());
     }
 
+    public static boolean shouldInterceptFirebaseRegistration() {
+        return !allowingFallback && isRelayConfigured() && VayuConfig.isInstantPushEnabled();
+    }
+
     public static String getStatusLabel(Context context) {
         if (!isRelayConfigured()) {
             return "Setup Needed";
@@ -116,6 +123,10 @@ public final class VayuPushRelay {
         }
         SharedPreferences prefs = getPrefs(context);
         if (prefs.getBoolean(KEY_REGISTERED_RELAY, false) && !TextUtils.isEmpty(prefs.getString(KEY_FCM_TOKEN, ""))) {
+            String tgStatus = prefs.getString(KEY_LAST_TG_STATUS, "");
+            if (!TextUtils.isEmpty(tgStatus) && !"TG OK".equals(tgStatus)) {
+                return "Relay OK (" + tgStatus + ")";
+            }
             return "High-Priority Relay Active";
         }
         return "Standard FCM Fallback";
@@ -286,7 +297,7 @@ public final class VayuPushRelay {
                     webPushToken.put("endpoint", relayUrl + "/push/" + deviceId);
                     webPushToken.put("keys", keys);
                     String tokenJson = webPushToken.toString();
-                    registerWebPushWithTelegram(tokenJson);
+                    registerWebPushWithTelegram(appContext, tokenJson);
                     prefs.edit()
                             .putBoolean(KEY_REGISTERED_RELAY, true)
                             .putLong(KEY_LAST_SYNC_MS, System.currentTimeMillis())
@@ -345,25 +356,28 @@ public final class VayuPushRelay {
             try {
                 JSONObject body = new JSONObject();
                 body.put("device_id", deviceId);
-                postJson(relayUrl + "/push-unregister", body.toString(), BuildConfig.VAYU_STATS_TOKEN);
+                String cleanToken = BuildConfig.VAYU_STATS_TOKEN != null ? BuildConfig.VAYU_STATS_TOKEN.trim() : "";
+                postJson(relayUrl + "/push-unregister", body.toString(), cleanToken);
             } catch (Throwable ignored) {
             }
         });
     }
 
     private static void fallbackToStandardFcm(String fcmToken) {
-        if (!TextUtils.isEmpty(fcmToken)) {
+        if (TextUtils.isEmpty(fcmToken)) {
+            return;
+        }
+        allowingFallback = true;
+        try {
             PushListenerController.sendRegistrationToServer(PushListenerController.PUSH_TYPE_FIREBASE, fcmToken);
+        } finally {
+            allowingFallback = false;
         }
     }
 
-    private static void registerWebPushWithTelegram(String webPushJson) {
+    private static void registerWebPushWithTelegram(Context context, String webPushJson) {
+        SharedPreferences prefs = getPrefs(context);
         Utilities.stageQueue.postRunnable(() -> {
-            if (SharedConfig.pushAuthKey == null) {
-                SharedConfig.pushAuthKey = new byte[256];
-                Utilities.random.nextBytes(SharedConfig.pushAuthKey);
-                SharedConfig.saveConfig();
-            }
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 UserConfig userConfig = UserConfig.getInstance(a);
                 if (!userConfig.isClientActivated() || userConfig.getClientUserId() == 0) {
@@ -373,8 +387,9 @@ public final class VayuPushRelay {
                 TL_account.registerDevice req = new TL_account.registerDevice();
                 req.token_type = PUSH_TYPE_WEBPUSH;
                 req.token = webPushJson;
+                req.app_sandbox = false;
                 req.no_muted = false;
-                req.secret = SharedConfig.pushAuthKey;
+                req.secret = new byte[0];
                 for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
                     UserConfig other = UserConfig.getInstance(b);
                     if (b != account && other.isClientActivated()) {
@@ -386,7 +401,13 @@ public final class VayuPushRelay {
                         userConfig.registeredForPush = true;
                         SharedConfig.pushString = webPushJson;
                         SharedConfig.pushType = PUSH_TYPE_WEBPUSH;
+                        SharedConfig.saveConfig();
                         userConfig.saveConfig(false);
+                        prefs.edit().putString(KEY_LAST_TG_STATUS, "TG OK").apply();
+                    } else if (error != null) {
+                        prefs.edit().putString(KEY_LAST_TG_STATUS, "TG " + error.code + ": " + error.text).apply();
+                    } else {
+                        prefs.edit().putString(KEY_LAST_TG_STATUS, "TG false").apply();
                     }
                 });
             }
@@ -403,6 +424,7 @@ public final class VayuPushRelay {
         }
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wl = null;
+        boolean holdAsync = false;
         try {
             if (pm != null) {
                 wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vayu:push_relay");
@@ -416,7 +438,7 @@ public final class VayuPushRelay {
                     String decrypted = decryptWebPush(context, bodyB64, data.get("content_encoding"), data.get("encryption"), data.get("crypto_key"));
                     if (!TextUtils.isEmpty(decrypted)) {
                         String inner = extractTelegramPayload(decrypted);
-                        if (!TextUtils.isEmpty(inner)) {
+                        if (!TextUtils.isEmpty(inner) && !inner.trim().startsWith("{")) {
                             PushListenerController.processRemoteMessage(PushListenerController.PUSH_TYPE_FIREBASE, inner, sentTime);
                             handledPayload = true;
                         }
@@ -424,9 +446,24 @@ public final class VayuPushRelay {
                 }
             }
             if (!handledPayload) {
-                int account = UserConfig.selectedAccount;
-                ConnectionsManager.getInstance(account).resumeNetworkMaybe();
-                ConnectionsManager.onInternalPushReceived(account);
+                holdAsync = true;
+                for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                    if (UserConfig.getInstance(a).isClientActivated()) {
+                        ConnectionsManager.getInstance(a).resumeNetworkMaybe();
+                        ConnectionsManager.onInternalPushReceived(a);
+                    }
+                }
+                final PowerManager.WakeLock held = wl;
+                if (held != null) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        try {
+                            if (held.isHeld()) {
+                                held.release();
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }, WAKE_HOLD_MS);
+                }
             }
         } catch (Throwable ignored) {
             try {
@@ -434,7 +471,7 @@ public final class VayuPushRelay {
             } catch (Throwable ignored2) {
             }
         } finally {
-            if (wl != null && wl.isHeld()) {
+            if (!holdAsync && wl != null && wl.isHeld()) {
                 try {
                     wl.release();
                 } catch (Throwable ignored) {
@@ -446,6 +483,9 @@ public final class VayuPushRelay {
 
     public static void sendTestPing(Context context, Runnable onSuccess, Runnable onFailure) {
         if (context == null || !isRelayConfigured()) {
+            if (context != null) {
+                setLastError(getPrefs(context), "Relay URL missing");
+            }
             if (onFailure != null) {
                 AndroidUtilities.runOnUIThread(onFailure);
             }
@@ -454,6 +494,7 @@ public final class VayuPushRelay {
         SharedPreferences prefs = getPrefs(context);
         String deviceId = prefs.getString(KEY_DEVICE_ID, "");
         if (TextUtils.isEmpty(deviceId) || !prefs.getBoolean(KEY_REGISTERED_RELAY, false)) {
+            setLastError(prefs, "Not registered yet");
             if (onFailure != null) {
                 AndroidUtilities.runOnUIThread(onFailure);
             }
@@ -467,15 +508,18 @@ public final class VayuPushRelay {
                 String cleanToken = BuildConfig.VAYU_STATS_TOKEN != null ? BuildConfig.VAYU_STATS_TOKEN.trim() : "";
                 int code = postJson(relayUrl + "/push-test", body.toString(), cleanToken);
                 if (code >= 200 && code < 300) {
+                    setLastError(prefs, "");
                     if (onSuccess != null) {
                         AndroidUtilities.runOnUIThread(onSuccess);
                     }
                 } else {
+                    setLastError(prefs, "Test HTTP " + code);
                     if (onFailure != null) {
                         AndroidUtilities.runOnUIThread(onFailure);
                     }
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                setLastError(prefs, "Test " + t.getClass().getSimpleName());
                 if (onFailure != null) {
                     AndroidUtilities.runOnUIThread(onFailure);
                 }
