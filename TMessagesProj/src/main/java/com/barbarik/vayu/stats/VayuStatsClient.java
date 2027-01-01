@@ -35,7 +35,7 @@ public final class VayuStatsClient {
         if (!VayuConfig.isAnonymousStatsEnabled()) {
             return;
         }
-        final String endpoint = BuildConfig.VAYU_STATS_ENDPOINT;
+        final String endpoint = BuildConfig.VAYU_STATS_ENDPOINT != null ? BuildConfig.VAYU_STATS_ENDPOINT.trim() : "";
         if (TextUtils.isEmpty(endpoint)) {
             return;
         }
@@ -48,7 +48,7 @@ public final class VayuStatsClient {
         dispatchedThisSession = true;
         final Context appContext = context.getApplicationContext();
         final String event = firstOpen ? "first_open" : "daily_active";
-        final String token = BuildConfig.VAYU_STATS_TOKEN;
+        final String token = BuildConfig.VAYU_STATS_TOKEN != null ? BuildConfig.VAYU_STATS_TOKEN.trim() : "";
 
         Utilities.globalQueue.postRunnable(() -> {
             HttpURLConnection conn = null;

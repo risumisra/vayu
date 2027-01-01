@@ -160,8 +160,8 @@ public final class VayuCrashReporter {
     }
 
     private static void sendReport(Activity activity, File file, String rawJson) {
-        final String endpoint = BuildConfig.VAYU_CRASH_ENDPOINT;
-        final String token = BuildConfig.VAYU_STATS_TOKEN;
+        final String endpoint = BuildConfig.VAYU_CRASH_ENDPOINT != null ? BuildConfig.VAYU_CRASH_ENDPOINT.trim() : "";
+        final String token = BuildConfig.VAYU_STATS_TOKEN != null ? BuildConfig.VAYU_STATS_TOKEN.trim() : "";
         deleteQuietly(file);
         if (TextUtils.isEmpty(endpoint)) {
             Toast.makeText(activity, "Crash reporting endpoint is not configured", Toast.LENGTH_SHORT).show();

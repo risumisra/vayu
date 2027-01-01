@@ -569,16 +569,24 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 break;
             }
             case ID_PUSH_STATUS:
-                VayuPushRelay.ensureSynced(context);
-                Toast.makeText(context, VayuPushRelay.getStatusLabel(context), Toast.LENGTH_SHORT).show();
-                rebuildRows();
+                VayuPushRelay.ensureSynced(context, true, () -> {
+                    String err = VayuPushRelay.getLastError(context);
+                    String msg = err.isEmpty() ? VayuPushRelay.getStatusLabel(context) : VayuPushRelay.getStatusLabel(context) + " (" + err + ")";
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
+                    rebuildRows();
+                });
                 break;
             case ID_TEST_PUSH:
                 Toast.makeText(context, "Sending test ping...", Toast.LENGTH_SHORT).show();
                 VayuPushRelay.sendTestPing(
                         context,
                         () -> Toast.makeText(context, "Test push dispatched", Toast.LENGTH_SHORT).show(),
-                        () -> Toast.makeText(context, "Relay not registered yet", Toast.LENGTH_SHORT).show()
+                        () -> {
+                            String err = VayuPushRelay.getLastError(context);
+                            String msg = err.isEmpty() ? "Registering relay, try again..." : "Relay error: " + err;
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
+                            VayuPushRelay.ensureSynced(context, true, this::rebuildRows);
+                        }
                 );
                 break;
             case ID_KEEP_ALIVE: {

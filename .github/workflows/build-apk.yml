@@ -176,11 +176,11 @@ jobs:
 
           echo "=== VERIFY VERSION CODE STRICTLY INCREMENTED ==="
           PREV_CODE="$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
-          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73315 ]; then
-            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73315)"
+          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73335 ]; then
+            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73335)"
             exit 1
           fi
-          echo "OK: versionCode=$PREV_CODE > 73315"
+          echo "OK: versionCode=$PREV_CODE > 73335"
 
           echo "=== APKSIGNER VERIFY ==="
           SIGN_OUT="$("$BT/apksigner" verify --verbose --print-certs "$APK")"

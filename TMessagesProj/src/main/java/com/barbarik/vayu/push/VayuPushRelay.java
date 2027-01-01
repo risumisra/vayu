@@ -12,6 +12,7 @@ import android.util.Base64;
 import androidx.core.app.NotificationCompat;
 
 import com.barbarik.vayu.config.VayuConfig;
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 import org.json.JSONObject;
@@ -70,6 +71,7 @@ public final class VayuPushRelay {
     private static final String KEY_LAST_SYNC_MS = "last_sync_ms";
     private static final String KEY_LAST_TG_REG_MS = "last_tg_reg_ms";
     private static final String KEY_REGISTERED_RELAY = "registered_relay";
+    private static final String KEY_LAST_ERROR = "last_error";
 
     public static final int PUSH_TYPE_WEBPUSH = 10;
     private static final long SYNC_INTERVAL_MS = 24L * 60L * 60L * 1000L;
@@ -155,33 +157,84 @@ public final class VayuPushRelay {
         }
     }
 
+    public static String getLastError(Context context) {
+        if (context == null) {
+            return "";
+        }
+        return getPrefs(context).getString(KEY_LAST_ERROR, "");
+    }
+
+    private static void setLastError(SharedPreferences prefs, String err) {
+        prefs.edit().putString(KEY_LAST_ERROR, err == null ? "" : err).apply();
+    }
+
     public static void ensureSynced(Context context) {
-        if (context == null || !isRelayConfigured() || !VayuConfig.isInstantPushEnabled()) {
+        ensureSynced(context, false, null);
+    }
+
+    public static void ensureSynced(Context context, boolean force, Runnable onFinished) {
+        if (context == null) {
             return;
         }
-        SharedPreferences prefs = getPrefs(context);
+        Context appContext = context.getApplicationContext();
+        SharedPreferences prefs = getPrefs(appContext);
+        if (!isRelayConfigured()) {
+            setLastError(prefs, "Relay URL missing in build");
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
+            return;
+        }
+        if (!VayuConfig.isInstantPushEnabled()) {
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
+            return;
+        }
         long now = System.currentTimeMillis();
         long last = prefs.getLong(KEY_LAST_SYNC_MS, 0L);
-        if (prefs.getBoolean(KEY_REGISTERED_RELAY, false) && (now - last) < SYNC_INTERVAL_MS) {
+        if (!force && prefs.getBoolean(KEY_REGISTERED_RELAY, false) && (now - last) < SYNC_INTERVAL_MS) {
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
             return;
         }
         String savedToken = prefs.getString(KEY_FCM_TOKEN, "");
-        if (!TextUtils.isEmpty(savedToken)) {
-            onFcmToken(context, savedToken, false);
+        if (!force && !TextUtils.isEmpty(savedToken)) {
+            onFcmToken(appContext, savedToken, false, onFinished);
             return;
         }
         try {
+            FirebaseApp.initializeApp(appContext);
             FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-                if (task.isSuccessful() && task.getResult() != null) {
-                    onFcmToken(context.getApplicationContext(), task.getResult(), false);
+                if (task.isSuccessful() && !TextUtils.isEmpty(task.getResult())) {
+                    onFcmToken(appContext, task.getResult(), force, onFinished);
+                } else {
+                    Exception ex = task.getException();
+                    String msg = ex != null ? ex.getClass().getSimpleName() + ": " + ex.getMessage() : "Empty FCM token";
+                    setLastError(prefs, "FCM: " + msg);
+                    if (onFinished != null) {
+                        AndroidUtilities.runOnUIThread(onFinished);
+                    }
                 }
             });
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            setLastError(prefs, "FCM init: " + t.getClass().getSimpleName());
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
         }
     }
 
     public static void onFcmToken(Context context, String fcmToken, boolean force) {
+        onFcmToken(context, fcmToken, force, null);
+    }
+
+    public static void onFcmToken(Context context, String fcmToken, boolean force, Runnable onFinished) {
         if (context == null || TextUtils.isEmpty(fcmToken)) {
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
             return;
         }
         final Context appContext = context.getApplicationContext();
@@ -190,19 +243,29 @@ public final class VayuPushRelay {
 
         if (!isRelayConfigured() || !VayuConfig.isInstantPushEnabled()) {
             PushListenerController.sendRegistrationToServer(PushListenerController.PUSH_TYPE_FIREBASE, fcmToken);
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
             return;
         }
         if (syncing) {
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
             return;
         }
         long now = System.currentTimeMillis();
         if (!force && prefs.getBoolean(KEY_REGISTERED_RELAY, false) && (now - prefs.getLong(KEY_LAST_SYNC_MS, 0L)) < SYNC_INTERVAL_MS) {
+            if (onFinished != null) {
+                AndroidUtilities.runOnUIThread(onFinished);
+            }
             return;
         }
         syncing = true;
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 if (!ensureKeys(prefs)) {
+                    setLastError(prefs, "Keygen failed");
                     fallbackToStandardFcm(fcmToken);
                     return;
                 }
@@ -211,7 +274,8 @@ public final class VayuPushRelay {
                 JSONObject body = new JSONObject();
                 body.put("device_id", deviceId);
                 body.put("fcm_token", fcmToken);
-                int code = postJson(relayUrl + "/push-register", body.toString(), BuildConfig.VAYU_STATS_TOKEN);
+                String cleanToken = BuildConfig.VAYU_STATS_TOKEN != null ? BuildConfig.VAYU_STATS_TOKEN.trim() : "";
+                int code = postJson(relayUrl + "/push-register", body.toString(), cleanToken);
                 if (code >= 200 && code < 300) {
                     String pub = prefs.getString(KEY_PUB_B64, "");
                     String auth = prefs.getString(KEY_AUTH_B64, "");
@@ -227,16 +291,20 @@ public final class VayuPushRelay {
                             .putBoolean(KEY_REGISTERED_RELAY, true)
                             .putLong(KEY_LAST_SYNC_MS, System.currentTimeMillis())
                             .putLong(KEY_LAST_TG_REG_MS, System.currentTimeMillis())
+                            .putString(KEY_LAST_ERROR, "")
                             .apply();
                 } else {
-                    prefs.edit().putBoolean(KEY_REGISTERED_RELAY, false).apply();
+                    prefs.edit().putBoolean(KEY_REGISTERED_RELAY, false).putString(KEY_LAST_ERROR, "HTTP " + code).apply();
                     fallbackToStandardFcm(fcmToken);
                 }
-            } catch (Throwable ignored) {
-                prefs.edit().putBoolean(KEY_REGISTERED_RELAY, false).apply();
+            } catch (Throwable t) {
+                prefs.edit().putBoolean(KEY_REGISTERED_RELAY, false).putString(KEY_LAST_ERROR, t.getClass().getSimpleName()).apply();
                 fallbackToStandardFcm(fcmToken);
             } finally {
                 syncing = false;
+                if (onFinished != null) {
+                    AndroidUtilities.runOnUIThread(onFinished);
+                }
             }
         });
     }
@@ -396,7 +464,8 @@ public final class VayuPushRelay {
             try {
                 JSONObject body = new JSONObject();
                 body.put("device_id", deviceId);
-                int code = postJson(relayUrl + "/push-test", body.toString(), BuildConfig.VAYU_STATS_TOKEN);
+                String cleanToken = BuildConfig.VAYU_STATS_TOKEN != null ? BuildConfig.VAYU_STATS_TOKEN.trim() : "";
+                int code = postJson(relayUrl + "/push-test", body.toString(), cleanToken);
                 if (code >= 200 && code < 300) {
                     if (onSuccess != null) {
                         AndroidUtilities.runOnUIThread(onSuccess);
