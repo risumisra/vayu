@@ -39,6 +39,7 @@
     inlineCustomBadge: document.getElementById("inline-custom-badge"),
     reactTag: document.getElementById("react-tag"),
     inboxStealthChip: document.getElementById("inbox-stealth-chip"),
+    dockUnreadBadge: document.getElementById("dock-unread-badge"),
     profileStatusTxt: document.getElementById("profile-status-txt"),
     realChatList: document.getElementById("real-chat-list"),
     decoyChatList: document.getElementById("decoy-chat-list"),
@@ -502,20 +503,21 @@
       }
       if (els.phoneDock) {
         els.phoneDock.classList.toggle("is-flat", !state.floatingNav);
+        els.phoneDock.classList.toggle("is-hidden", state.dockIdx === 0 && state.inThread);
       }
     }
 
     function applyStealth() {
       var modeLabel = "Normal";
-      var statusText = "last seen recently";
+      var statusText = "last seen at 12:31:50 PM";
       var tickCls = "p-ticks";
       if (state.stayOffline) {
         modeLabel = "Offline";
-        statusText = "goes offline after send";
+        statusText = "offline after send";
         tickCls = "p-ticks mode-ghost";
       } else if (state.readWithoutTick) {
-        modeLabel = "No Tick";
-        statusText = "read without tick";
+        modeLabel = "No Ticks";
+        statusText = "read without ticks";
         tickCls = "p-ticks mode-reply";
       }
       if (els.phoneTicks) {
@@ -529,13 +531,13 @@
       }
       if (els.inboxStealthChip) {
         els.inboxStealthChip.hidden = !state.stayOffline && !state.readWithoutTick;
-        els.inboxStealthChip.textContent = state.stayOffline ? "Offline" : "No Tick";
+        els.inboxStealthChip.textContent = state.stayOffline ? "Offline" : "No Ticks";
       }
       if (els.profileStatusTxt) {
-        els.profileStatusTxt.textContent = state.stayOffline ? "last seen recently" : "online";
+        els.profileStatusTxt.textContent = state.stayOffline ? "offline" : "online";
       }
       for (var i = 0; i < presenceLabels.length; i++) {
-        presenceLabels[i].textContent = state.stayOffline ? "last seen recently" : (i === 1 ? "online" : "last seen at 2:39 PM");
+        presenceLabels[i].textContent = state.stayOffline ? "offline" : (i === 1 ? "online" : "last seen at 2:39:23 PM");
       }
       setSwitch(els.swStayOffline, state.stayOffline);
       setSwitch(els.swReadNoTick, state.readWithoutTick);
@@ -579,6 +581,7 @@
       var swap = function () {
         if (els.realChatList) { els.realChatList.hidden = state.isDecoy; }
         if (els.decoyChatList) { els.decoyChatList.hidden = !state.isDecoy; }
+        if (els.dockUnreadBadge) { els.dockUnreadBadge.hidden = state.isDecoy; }
       };
       if (animateVeil && els.lockVeil && !reducedMotion) {
         els.lockVeil.classList.add("is-active");

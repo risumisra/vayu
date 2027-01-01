@@ -30,11 +30,29 @@
 }
 
 html {
+  color-scheme: dark;
   scroll-behavior: smooth;
   background-color: var(--obsidian);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
+}
+
+html::-webkit-scrollbar {
+  width: 8px;
+}
+
+html::-webkit-scrollbar-track {
+  background: #0d1116;
+}
+
+html::-webkit-scrollbar-thumb {
+  background: #2b343e;
+  border-radius: 999px;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  background: #3d4854;
 }
 
 body {
@@ -132,10 +150,10 @@ button {
 }
 
 .topbar.is-scrolled {
-  background: rgba(18, 23, 29, 0.72);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background: rgba(13, 17, 22, 0.88);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-bottom-color: rgba(255, 255, 255, 0.05);
 }
 
 .topbar-inner {
@@ -880,17 +898,31 @@ button {
   display: flex;
   flex-direction: column;
   padding: 4px 10px 6px;
+  background: #000000;
   opacity: 0;
   transform: translateY(10px) scale(0.985);
   pointer-events: none;
-  transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1), transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
+  z-index: 1;
 }
 
 .phone-view.is-active {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
+  visibility: visible;
+  z-index: 2;
+}
+
+.phone-view:not(.is-active),
+.phone-view:not(.is-active) *,
+.chats-subview:not(.is-active),
+.chats-subview:not(.is-active) *,
+.settings-subview:not(.is-active),
+.settings-subview:not(.is-active) * {
+  pointer-events: none !important;
+  visibility: hidden !important;
 }
 
 .chats-subview,
@@ -900,11 +932,38 @@ button {
   display: flex;
   flex-direction: column;
   padding: 4px 10px 6px;
+  background: #000000;
   opacity: 0;
   pointer-events: none;
   transform: translateX(18px);
-  transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1), transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
-  overflow: hidden;
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  z-index: 1;
+}
+
+.chats-subview::-webkit-scrollbar,
+.settings-subview::-webkit-scrollbar {
+  display: none;
+}
+
+#subview-settings-home,
+#subview-vayu-prefs,
+#view-contacts,
+#view-profile {
+  padding-bottom: 72px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+#view-contacts::-webkit-scrollbar,
+#view-profile::-webkit-scrollbar {
+  display: none;
+}
+
+#subview-thread {
+  padding-bottom: 10px;
 }
 
 #subview-inbox,
@@ -916,7 +975,9 @@ button {
 .settings-subview.is-active {
   opacity: 1;
   pointer-events: auto;
+  visibility: visible;
   transform: translateX(0);
+  z-index: 2;
 }
 
 .vayu-chats-top {
@@ -966,8 +1027,8 @@ button {
   height: 33px;
   padding: 0 12px;
   border-radius: 999px;
-  background: #121215;
-  border: 1px solid #1e1e23;
+  background: #121214;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   color: #8e8e93;
   font-size: 11px;
   margin: 2px 0 8px;
@@ -978,13 +1039,20 @@ button {
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.inbox-wrap::-webkit-scrollbar {
+  display: none;
 }
 
 .chat-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding-bottom: 84px;
 }
 
 .chat-list[hidden] {
@@ -1018,7 +1086,7 @@ button {
   position: relative;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: 11.5px;
   font-weight: 700;
   color: #ffffff;
@@ -1167,7 +1235,7 @@ button {
   height: 17px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #b8c7dc;
+  background: #c5d4f0;
   color: #000000;
   font-size: 9px;
   font-weight: 700;
@@ -1180,7 +1248,7 @@ button {
 .vayu-fab-stack {
   position: absolute;
   right: 12px;
-  bottom: 10px;
+  bottom: 58px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1189,11 +1257,11 @@ button {
 }
 
 .v-fab-mini {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: #15161a;
-  border: 1px solid #282930;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: #f5f5f7;
   display: inline-flex;
   align-items: center;
@@ -1201,9 +1269,9 @@ button {
 }
 
 .v-fab-main {
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
+  width: 42px;
+  height: 42px;
+  border-radius: 16px;
   background: #ffffff;
   color: #000000;
   display: inline-flex;
@@ -1215,7 +1283,7 @@ button {
 .v-fab-single {
   position: absolute;
   right: 12px;
-  bottom: 10px;
+  bottom: 58px;
 }
 
 .decoy-banner {
@@ -1359,7 +1427,7 @@ button {
 
 .p-in {
   align-self: flex-start;
-  background: #18181b;
+  background: #141417;
   border-bottom-left-radius: 5px;
 }
 
@@ -1374,7 +1442,7 @@ button {
 
 .p-out {
   align-self: flex-end;
-  background: #28282d;
+  background: #242428;
   border-bottom-right-radius: 5px;
   color: #ffffff;
 }
@@ -1387,6 +1455,7 @@ button {
   color: #a1a1aa;
   margin-left: 6px;
   vertical-align: bottom;
+  white-space: nowrap;
 }
 
 .p-saved-row {
@@ -1551,9 +1620,9 @@ button {
 }
 
 .v-group-card {
-  border-radius: 17px;
-  background: #0d0d10;
-  border: 1px solid #1b1b20;
+  border-radius: 20px;
+  background: #101012;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -1640,9 +1709,9 @@ button {
 .v-pref-entry {
   appearance: none;
   width: 100%;
-  border-radius: 17px;
-  background: #0d0d10;
-  border: 1px solid #1e1e24;
+  border-radius: 20px;
+  background: #101012;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   padding: 10px 12px;
   display: flex;
   align-items: center;
@@ -1808,26 +1877,36 @@ button {
 }
 
 .phone-dock {
-  position: relative;
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 10px;
+  z-index: 6;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   padding: 4px;
-  margin: 4px 16px 2px;
   border-radius: 999px;
-  background: #121216;
-  border: 1px solid #232329;
-  flex-shrink: 0;
-  transition: border-radius 240ms var(--ease-out), margin 240ms var(--ease-out), background-color 240ms ease;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-radius 240ms var(--ease-out), left 240ms var(--ease-out), right 240ms var(--ease-out), bottom 240ms var(--ease-out), background-color 240ms ease, transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+}
+
+.phone-dock.is-hidden {
+  transform: translateY(72px);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .phone-dock.is-flat {
-  margin: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   border-radius: 0;
   border-left: 0;
   border-right: 0;
   border-bottom: 0;
   background: #0a0a0d;
-  padding: 4px 12px 2px;
+  padding: 4px 12px 4px;
 }
 
 .dock-indicator {
@@ -1837,7 +1916,7 @@ button {
   left: 4px;
   width: calc((100% - 8px) / 4);
   border-radius: 999px;
-  background: #2b2b32;
+  background: #28282d;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
@@ -1877,7 +1956,7 @@ button {
   height: 14px;
   padding: 0 3px;
   border-radius: 999px;
-  background: #b8c7dc;
+  background: #c5d4f0;
   color: #000000;
   font-size: 8px;
   font-weight: 800;
@@ -1885,7 +1964,11 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid #121216;
+  border: 1.5px solid #141417;
+}
+
+.dock-badge[hidden] {
+  display: none;
 }
 
 .dock-profile-sq {
@@ -2008,10 +2091,10 @@ button {
   .pin {
     display: inline-flex;
   }
-  .pin-1 { top: 138px; left: -14px; }
-  .pin-2 { top: 248px; right: -14px; }
-  .pin-3 { bottom: 138px; left: -14px; }
-  .pin-4 { bottom: 42px; right: -14px; }
+  .pin-1 { top: 136px; left: -26px; }
+  .pin-2 { top: 248px; right: -26px; }
+  .pin-3 { bottom: 152px; left: -26px; }
+  .pin-4 { bottom: 40px; right: -26px; }
 
   .hotspot-card {
     display: block;
