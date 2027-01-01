@@ -146,7 +146,7 @@
           <div class="editorial-cols">
             <p>Vayu is a pure-black, open-source Telegram client built for speed, privacy, and everyday calm. It installs safely alongside your existing app without touching your data.</p>
             <div class="editorial-col-end">
-              <p>Keep deleted messages locally, lock private chats behind biometrics or a decoy view, and control every read signal your phone sends.</p>
+              <p>Stay offline even after sending, read messages without ticks, lock specific chats behind a decoy inbox, and use custom emojis and reactions without Premium.</p>
               <a href="#preview" class="inline-arrow-link light">
                 <span>Explore Vayu</span>
                 <svg class="arrow-glide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -180,9 +180,9 @@
             <div class="hotspot-card hs-card-1 is-active" data-hotspot="stealth">
               <div class="hs-head">
                 <span class="mono hs-index">01</span>
-                <span class="hs-title">Stealth Mode &amp; Read Receipts</span>
+                <span class="hs-title">Always Offline &amp; Read Without Tick</span>
               </div>
-              <p class="hs-desc">Switch chat receipts between Normal, On Reply, and Ghost without announcing your presence.</p>
+              <p class="hs-desc">Read messages without sending read receipts, and stay offline even after sending messages.</p>
               <button type="button" class="hs-toggle" id="btn-cycle-stealth">
                 <span id="stealth-btn-label">Mode: Normal</span>
               </button>
@@ -193,7 +193,7 @@
                 <span class="mono hs-index">02</span>
                 <span class="hs-title">Saved Deleted &amp; Edited</span>
               </div>
-              <p class="hs-desc">Removed or revised messages stay archived locally with original text preserved.</p>
+              <p class="hs-desc">Keep original text of deleted or edited messages archived locally in SQLite.</p>
               <button type="button" class="hs-toggle" id="btn-toggle-delete">
                 <span id="delete-btn-label">Simulate Delete</span>
               </button>
@@ -202,9 +202,9 @@
             <div class="hotspot-card hs-card-3" data-hotspot="lock">
               <div class="hs-head">
                 <span class="mono hs-index">03</span>
-                <span class="hs-title">Chat Lock &amp; Realistic Decoy</span>
+                <span class="hs-title">Lock Specific Chats &amp; Decoy</span>
               </div>
-              <p class="hs-desc">Unlock real threads with biometrics or open a harmless empty decoy inbox on demand.</p>
+              <p class="hs-desc">Lock individual chats with PIN or biometrics, or open a harmless Decoy inbox on demand.</p>
               <button type="button" class="hs-toggle" id="btn-toggle-decoy">
                 <span id="decoy-btn-label">Switch to Decoy</span>
               </button>
@@ -215,93 +215,311 @@
                 <span class="mono hs-index">04</span>
                 <span class="hs-title">Floating Navigation Bar</span>
               </div>
-              <p class="hs-desc">Glide between primary tabs with crisp pure-black pill styling and instant layout modes.</p>
+              <p class="hs-desc">Slide between Chats, Contacts, Calls, and Vayugram Preferences with pure-black pill styling.</p>
               <button type="button" class="hs-toggle" id="btn-cycle-dock">
                 <span id="dock-btn-label">Tab: Chats</span>
               </button>
             </div>
 
             <div class="phone-wrap">
-              <button type="button" class="pin pin-1 is-active" data-pin="stealth" aria-label="Stealth Mode hotspot"><span></span></button>
+              <button type="button" class="pin pin-1 is-active" data-pin="stealth" aria-label="Always Offline hotspot"><span></span></button>
               <button type="button" class="pin pin-2" data-pin="history" aria-label="Saved Deleted Messages hotspot"><span></span></button>
-              <button type="button" class="pin pin-3" data-pin="lock" aria-label="Chat Lock and Decoy hotspot"><span></span></button>
+              <button type="button" class="pin pin-3" data-pin="lock" aria-label="Lock Chats and Decoy hotspot"><span></span></button>
               <button type="button" class="pin pin-4" data-pin="dock" aria-label="Floating Navigation Bar hotspot"><span></span></button>
 
               <div class="phone-shell">
-                <div class="phone-speaker" aria-hidden="true"></div>
                 <div class="phone-screen" id="phone-screen">
-                  <div class="phone-statusbar mono">
-                    <span>09:41</span>
-                    <span class="status-icons">
-                      <i></i><i></i><i></i>
+                  <div class="android-statusbar mono">
+                    <span class="sb-time">09:41</span>
+                    <span class="punch-hole" aria-hidden="true"></span>
+                    <span class="sb-right" aria-hidden="true">
+                      <svg width="11" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+                      <span class="sb-net">5G</span>
+                      <svg width="16" height="10" viewBox="0 0 22 12" fill="none"><rect x="1" y="1.5" width="17" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3.5" width="11.5" height="5" rx="1" fill="currentColor"/><path d="M19.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
                     </span>
                   </div>
 
-                  <div class="phone-chat-header">
-                    <div class="p-avatar" id="phone-avatar">KR</div>
-                    <div class="p-head-meta">
-                      <div class="p-name" id="phone-name">Kabir Roy</div>
-                      <div class="p-sub" id="phone-sub">Online &middot; Normal mode</div>
-                    </div>
-                    <span class="p-pill mono" id="phone-mode-pill">Normal</span>
-                  </div>
+                  <div class="phone-views" id="phone-views">
+                    <div class="phone-view is-active" data-view="chats" id="view-chats">
+                      <div class="chats-subview is-active" id="subview-inbox">
+                        <div class="v-appbar">
+                          <span class="v-appbar-title">Vayu</span>
+                          <span class="v-status-chip mono" id="inbox-stealth-chip" hidden>Always Offline</span>
+                          <span class="v-icon-btn" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+                          </span>
+                        </div>
 
-                  <div class="phone-thread" id="phone-thread">
-                    <div class="p-date mono">Today</div>
+                        <div class="inbox-wrap">
+                          <div class="chat-list" id="real-chat-list">
+                            <button type="button" class="chat-row" data-open-chat="Kabir Roy" data-open-initials="KR" data-open-locked="false">
+                              <span class="c-avatar av-1">KR</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Kabir Roy</span><span class="c-time mono">09:39</span></span>
+                                <span class="c-bot"><span class="c-prev">Got it, heading there now.</span><span class="c-badge mono">2</span></span>
+                              </span>
+                            </button>
+                            <button type="button" class="chat-row" data-open-chat="Design Studio" data-open-initials="DS" data-open-locked="true">
+                              <span class="c-avatar av-2">DS</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Design Studio<svg class="c-lock" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-label="Locked chat"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="c-time mono">09:12</span></span>
+                                <span class="c-bot"><span class="c-prev c-prev-muted">Locked chat</span></span>
+                              </span>
+                            </button>
+                            <button type="button" class="chat-row" data-open-chat="Meera Nair" data-open-initials="MN" data-open-locked="false">
+                              <span class="c-avatar av-3">MN</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Meera Nair</span><span class="c-time mono">08:48</span></span>
+                                <span class="c-bot"><span class="c-prev">Sent the revised notes.</span><span class="c-badge mono">1</span></span>
+                              </span>
+                            </button>
+                            <button type="button" class="chat-row" data-open-chat="Vayu Channel" data-open-initials="V" data-open-locked="false">
+                              <span class="c-avatar av-mono">V</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Vayu Channel<svg class="c-verified" width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#D4D4D8"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#000000" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="c-time mono">Yesterday</span></span>
+                                <span class="c-bot"><span class="c-prev">Release <span id="channel-ver-preview">03.02.48</span> is live.</span></span>
+                              </span>
+                            </button>
+                            <button type="button" class="chat-row" data-open-chat="Rohan Verma" data-open-initials="RV" data-open-locked="true">
+                              <span class="c-avatar av-4">RV</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Rohan Verma<svg class="c-lock" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-label="Locked chat"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="c-time mono">Mon</span></span>
+                                <span class="c-bot"><span class="c-prev c-prev-muted">Locked chat</span></span>
+                              </span>
+                            </button>
+                          </div>
 
-                    <div class="p-bubble p-in">
-                      <span>Sending over the revised floorplan now.</span>
-                      <span class="p-time mono">09:34</span>
-                    </div>
+                          <div class="chat-list decoy-list" id="decoy-chat-list" hidden>
+                            <div class="decoy-banner mono">
+                              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                              <span>Decoy Inbox</span>
+                            </div>
+                            <div class="chat-row is-static">
+                              <span class="c-avatar av-decoy">GR</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Grocery Run</span><span class="c-time mono">08:20</span></span>
+                                <span class="c-bot"><span class="c-prev">Coffee beans and oat milk.</span></span>
+                              </span>
+                            </div>
+                            <div class="chat-row is-static">
+                              <span class="c-avatar av-decoy">TA</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Transit Alerts</span><span class="c-time mono">Yesterday</span></span>
+                                <span class="c-bot"><span class="c-prev">Metro line running on schedule.</span></span>
+                              </span>
+                            </div>
+                          </div>
 
-                    <div class="p-bubble p-in" id="phone-target-bubble">
-                      <span id="phone-target-text">Meet at Gate 4 instead of the main terminal.</span>
-                      <div class="p-meta">
-                        <span class="p-saved-tag mono" id="phone-saved-tag" hidden>Deleted &middot; Saved</span>
-                        <span class="p-time mono">09:37</span>
+                          <div class="lock-veil" id="phone-lock-veil" aria-hidden="true"></div>
+                        </div>
+                      </div>
+
+                      <div class="chats-subview" id="subview-thread" aria-hidden="true">
+                        <div class="v-chatbar">
+                          <button type="button" class="v-back-btn" id="btn-chat-back" aria-label="Back to chats">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                          </button>
+                          <div class="p-avatar av-1" id="phone-avatar">KR</div>
+                          <div class="p-head-meta">
+                            <div class="p-name" id="phone-name">Kabir Roy</div>
+                            <div class="p-sub" id="phone-sub">Online &middot; Normal</div>
+                          </div>
+                          <span class="p-pill mono" id="phone-mode-pill">Normal</span>
+                        </div>
+
+                        <div class="phone-thread" id="phone-thread">
+                          <div class="p-date mono">Today</div>
+
+                          <div class="p-bubble p-in">
+                            <span class="p-txt">Sending the updated schedule now. <span class="p-inline-meta mono">09:34</span></span>
+                          </div>
+
+                          <div class="p-msg-group">
+                            <div class="p-bubble p-in" id="phone-target-bubble">
+                              <span class="p-txt" id="phone-target-text">Meet at Gate 4 instead of the main terminal.</span>
+                              <div class="p-meta">
+                                <span class="p-saved-tag mono" id="phone-saved-tag" hidden>Deleted &middot; Saved</span>
+                                <span class="p-time mono">09:37</span>
+                              </div>
+                            </div>
+                            <div class="p-reactions" id="phone-reactions">
+                              <button type="button" class="react-pill is-active" data-react="spark" aria-label="Custom star reaction">
+                                <svg class="custom-emj" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z"/></svg>
+                                <span class="mono react-count">2</span>
+                              </button>
+                              <button type="button" class="react-pill" data-react="wind" aria-label="Custom Vayu reaction">
+                                <svg class="custom-emj" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h10a3 3 0 1 0-3-3"/><path d="M4 15h14a3 3 0 1 1-3 3"/></svg>
+                                <span class="mono react-count">1</span>
+                              </button>
+                              <span class="react-tag mono" id="react-tag">Custom</span>
+                            </div>
+                          </div>
+
+                          <div class="p-bubble p-out">
+                            <span class="p-txt">Got it, heading there now.</span>
+                            <div class="p-meta">
+                              <span class="p-time mono">09:39</span>
+                              <span class="p-ticks" id="phone-ticks" aria-label="Read indicator">
+                                <svg width="15" height="10" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                  <path d="M1 6.5l3.2 3.2L10.5 2"/>
+                                  <path class="p-tick-2" d="M6.5 6.5l3.2 3.2L16.5 2"/>
+                                </svg>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="v-composer" aria-hidden="true">
+                          <span class="comp-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/></svg>
+                          </span>
+                          <span class="comp-input">Message</span>
+                          <span class="comp-icon">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                          </span>
+                          <span class="comp-send">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 21L22 12 2.5 3v7l13 2-13 2z"/></svg>
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    <div class="p-bubble p-out">
-                      <span>Got it, heading there now.</span>
-                      <div class="p-meta">
-                        <span class="p-time mono">09:39</span>
-                        <span class="p-ticks" id="phone-ticks" aria-label="Read indicator">
-                          <svg width="16" height="11" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M1 6.5l3.2 3.2L10.5 2"/>
-                            <path class="p-tick-2" d="M6.5 6.5l3.2 3.2L16.5 2"/>
-                          </svg>
+                    <div class="phone-view" data-view="contacts" id="view-contacts" aria-hidden="true">
+                      <div class="v-appbar">
+                        <span class="v-appbar-title">Contacts</span>
+                        <span class="v-status-chip mono" id="contacts-stealth-chip" hidden>Always Offline</span>
+                      </div>
+                      <div class="v-search-pill">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+                        <span>Search contacts</span>
+                      </div>
+                      <div class="contacts-list">
+                        <div class="contact-row">
+                          <span class="c-avatar av-1">KR<i class="online-dot"></i></span>
+                          <span class="c-body"><span class="c-name">Kabir Roy</span><span class="c-prev" data-presence="online">online</span></span>
+                        </div>
+                        <div class="contact-row">
+                          <span class="c-avatar av-3">MN<i class="online-dot"></i></span>
+                          <span class="c-body"><span class="c-name">Meera Nair</span><span class="c-prev" data-presence="online">online</span></span>
+                        </div>
+                        <div class="contact-row">
+                          <span class="c-avatar av-2">AR</span>
+                          <span class="c-body"><span class="c-name">Ananya Rao</span><span class="c-prev">last seen 8m ago</span></span>
+                        </div>
+                        <div class="contact-row">
+                          <span class="c-avatar av-4">RV</span>
+                          <span class="c-body"><span class="c-name">Rohan Verma</span><span class="c-prev">last seen 1h ago</span></span>
+                        </div>
+                        <div class="contact-row">
+                          <span class="c-avatar av-decoy">DK</span>
+                          <span class="c-body"><span class="c-name">Dev Kapoor</span><span class="c-prev">last seen yesterday</span></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="phone-view" data-view="calls" id="view-calls" aria-hidden="true">
+                      <div class="v-appbar">
+                        <span class="v-appbar-title">Calls</span>
+                        <span class="v-icon-btn" aria-hidden="true">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         </span>
                       </div>
+                      <div class="calls-list">
+                        <div class="call-row">
+                          <span class="c-avatar av-1">KR</span>
+                          <span class="c-body">
+                            <span class="c-name">Kabir Roy</span>
+                            <span class="c-prev call-meta"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#E4E4E7" stroke-width="2.2" stroke-linecap="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>Incoming &middot; 12:04</span>
+                          </span>
+                          <span class="call-time mono">09:15</span>
+                          <span class="call-cb" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
+                        </div>
+                        <div class="call-row">
+                          <span class="c-avatar av-3">MN</span>
+                          <span class="c-body">
+                            <span class="c-name">Meera Nair</span>
+                            <span class="c-prev call-meta"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#E4E4E7" stroke-width="2.2" stroke-linecap="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>Outgoing &middot; 03:42</span>
+                          </span>
+                          <span class="call-time mono">Yesterday</span>
+                          <span class="call-cb" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
+                        </div>
+                        <div class="call-row">
+                          <span class="c-avatar av-4">RV</span>
+                          <span class="c-body">
+                            <span class="c-name">Rohan Verma</span>
+                            <span class="c-prev call-meta is-missed"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>Missed</span>
+                          </span>
+                          <span class="call-time mono">Mon</span>
+                          <span class="call-cb" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
+                        </div>
+                        <div class="call-row">
+                          <span class="c-avatar av-2">AR</span>
+                          <span class="c-body">
+                            <span class="c-name">Ananya Rao</span>
+                            <span class="c-prev call-meta"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#E4E4E7" stroke-width="2.2" stroke-linecap="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>Outgoing &middot; 08:19</span>
+                          </span>
+                          <span class="call-time mono">Sun</span>
+                          <span class="call-cb" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
 
-                  <div class="phone-decoy-view" id="phone-decoy-view" hidden>
-                    <div class="decoy-lock-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="11" width="18" height="11" rx="2"/>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                      </svg>
+                    <div class="phone-view" data-view="settings" id="view-settings" aria-hidden="true">
+                      <div class="pref-profile-card">
+                        <span class="pref-crest" aria-hidden="true">
+                          <svg width="18" height="15" viewBox="0 0 44 34" fill="none"><path d="M11 8L22 26L33 8" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
+                        <span class="pref-profile-meta">
+                          <span class="pref-title">Vayugram Preferences</span>
+                          <span class="pref-sub mono" id="pref-version-label">Vayu &middot; 03.02.48</span>
+                        </span>
+                      </div>
+
+                      <div class="pref-group-label mono">PRIVACY &amp; FEATURES</div>
+                      <div class="pref-card">
+                        <button type="button" class="pref-row" role="switch" aria-checked="false" data-pref="alwaysOffline" id="sw-always-offline">
+                          <span class="pref-row-txt">Always Offline</span>
+                          <span class="m3-switch" aria-hidden="true"><i></i></span>
+                        </button>
+                        <button type="button" class="pref-row" role="switch" aria-checked="false" data-pref="readWithoutTick" id="sw-read-no-tick">
+                          <span class="pref-row-txt">Read Without Tick</span>
+                          <span class="m3-switch" aria-hidden="true"><i></i></span>
+                        </button>
+                        <button type="button" class="pref-row" role="switch" aria-checked="false" data-pref="lockDecoy" id="sw-lock-decoy">
+                          <span class="pref-row-txt">Lock Specific Chats &amp; Decoy</span>
+                          <span class="m3-switch" aria-hidden="true"><i></i></span>
+                        </button>
+                        <button type="button" class="pref-row" role="switch" aria-checked="true" data-pref="customEmojis" id="sw-custom-emojis">
+                          <span class="pref-row-txt">Premium Emojis &amp; Reactions</span>
+                          <span class="m3-switch" aria-hidden="true"><i></i></span>
+                        </button>
+                        <button type="button" class="pref-row" role="switch" aria-checked="false" data-pref="saveDeleted" id="sw-save-deleted">
+                          <span class="pref-row-txt">Save Deleted &amp; Edited</span>
+                          <span class="m3-switch" aria-hidden="true"><i></i></span>
+                        </button>
+                        <button type="button" class="pref-row is-last" role="switch" aria-checked="true" data-pref="floatingNav" id="sw-floating-nav">
+                          <span class="pref-row-txt">Floating Navigation Bar</span>
+                          <span class="m3-switch" aria-hidden="true"><i></i></span>
+                        </button>
+                      </div>
                     </div>
-                    <div class="decoy-title">Decoy View Active</div>
-                    <div class="decoy-sub">No recent media or private messages shown.</div>
                   </div>
 
                   <div class="phone-dock" id="phone-dock" role="tablist" aria-label="Preview bottom bar">
                     <div class="dock-indicator" id="dock-indicator" aria-hidden="true"></div>
-                    <button type="button" class="dock-tab is-active" data-dock-idx="0" data-dock-name="Chats">
+                    <button type="button" class="dock-tab is-active" data-dock-idx="0" data-dock-name="Chats" role="tab" aria-selected="true">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                       <span>Chats</span>
                     </button>
-                    <button type="button" class="dock-tab" data-dock-idx="1" data-dock-name="Contacts">
+                    <button type="button" class="dock-tab" data-dock-idx="1" data-dock-name="Contacts" role="tab" aria-selected="false">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                       <span>Contacts</span>
                     </button>
-                    <button type="button" class="dock-tab" data-dock-idx="2" data-dock-name="Calls">
+                    <button type="button" class="dock-tab" data-dock-idx="2" data-dock-name="Calls" role="tab" aria-selected="false">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                       <span>Calls</span>
                     </button>
-                    <button type="button" class="dock-tab" data-dock-idx="3" data-dock-name="Settings">
+                    <button type="button" class="dock-tab" data-dock-idx="3" data-dock-name="Settings" role="tab" aria-selected="false">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                       <span>Settings</span>
                     </button>
@@ -332,48 +550,47 @@
           <li class="cap-row reveal">
             <span class="cap-num mono">01</span>
             <div class="cap-body">
-              <h3>Pure Black AMOLED Design</h3>
-              <p>True black canvas, obsidian grouped cards, crisp monochrome ticks, and persistent theme lock that never flips back to light on relaunch.</p>
+              <h3>Always Offline &amp; Read Without Tick</h3>
+              <p>Read messages without sending read receipts, and stay offline even after sending messages, with instant mode switching inside Vayugram Preferences.</p>
             </div>
-            <div class="cap-demo demo-palette" aria-hidden="true">
-              <span class="pal-chip" style="background:#000000"></span>
-              <span class="pal-chip" style="background:#0D0D10"></span>
-              <span class="pal-chip" style="background:#242429"></span>
-              <span class="pal-chip" style="background:#FFFFFF"></span>
+            <div class="cap-demo" aria-hidden="true">
+              <span class="micro-pill mono">OFFLINE &middot; NO RECEIPTS</span>
             </div>
           </li>
 
           <li class="cap-row reveal">
             <span class="cap-num mono">02</span>
             <div class="cap-body">
-              <h3>Wrong-Chat Guard</h3>
-              <p>Adds a fast confirmation step before sending messages or media to designated groups, eliminating accidental sends permanently.</p>
+              <h3>Premium Emojis &amp; Custom Reactions</h3>
+              <p>Send custom and premium emojis with other Vayu users and add custom emoji reactions directly on messages, with no Telegram Premium required.</p>
             </div>
             <div class="cap-demo" aria-hidden="true">
-              <span class="micro-pill">Send to team? &middot; Confirm</span>
+              <span class="micro-pill mono">NO PREMIUM REQUIRED</span>
             </div>
           </li>
 
           <li class="cap-row reveal">
             <span class="cap-num mono">03</span>
             <div class="cap-body">
-              <h3>Custom Emojis Without Premium</h3>
-              <p>Animated custom emojis render inline across chats and profile bios between Vayu users, falling back cleanly to standard emoji everywhere else.</p>
+              <h3>Saved Deleted &amp; Edited Messages</h3>
+              <p>Keep original text of deleted or edited messages archived locally in SQLite right on your device, ready to inspect anytime.</p>
             </div>
             <div class="cap-demo" aria-hidden="true">
-              <span class="micro-pill mono">INLINE &middot; AUTO FALLBACK</span>
+              <span class="micro-pill mono">LOCAL SQLITE ARCHIVE</span>
             </div>
           </li>
 
           <li class="cap-row reveal">
             <span class="cap-num mono">04</span>
             <div class="cap-body">
-              <h3>Smooth Lightweight Performance</h3>
-              <p>Memoized display rendering, off-thread storage lookups, and deferred plugin initialization keep cold starts instant and scrolling fluid at 120Hz.</p>
+              <h3>Vayugram Preferences &amp; Pure Black AMOLED</h3>
+              <p>Deep built-in customization, customizable floating pill navigation bar, Wrong-Chat Guard, and true black AMOLED performance tuned for 120Hz scrolling.</p>
             </div>
-            <div class="cap-demo demo-bars" aria-hidden="true">
-              <span class="pace-bar"><i></i></span>
-              <span class="mono pace-label">120 Hz</span>
+            <div class="cap-demo demo-palette" aria-hidden="true">
+              <span class="pal-chip" style="background:#000000"></span>
+              <span class="pal-chip" style="background:#0D0D10"></span>
+              <span class="pal-chip" style="background:#242429"></span>
+              <span class="pal-chip" style="background:#FFFFFF"></span>
             </div>
           </li>
         </ol>

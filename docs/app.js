@@ -19,13 +19,27 @@
     menuOpenBtn: document.getElementById("menu-open-btn"),
     menuCloseBtn: document.getElementById("menu-close-btn"),
     menuOverlay: document.getElementById("menu-overlay"),
+    subviewInbox: document.getElementById("subview-inbox"),
+    subviewThread: document.getElementById("subview-thread"),
+    btnChatBack: document.getElementById("btn-chat-back"),
+    phoneAvatar: document.getElementById("phone-avatar"),
+    phoneName: document.getElementById("phone-name"),
     phoneSub: document.getElementById("phone-sub"),
     phoneModePill: document.getElementById("phone-mode-pill"),
     phoneTicks: document.getElementById("phone-ticks"),
     phoneTargetBubble: document.getElementById("phone-target-bubble"),
     phoneSavedTag: document.getElementById("phone-saved-tag"),
-    phoneThread: document.getElementById("phone-thread"),
-    phoneDecoyView: document.getElementById("phone-decoy-view"),
+    phoneReactions: document.getElementById("phone-reactions"),
+    reactTag: document.getElementById("react-tag"),
+    inboxStealthChip: document.getElementById("inbox-stealth-chip"),
+    contactsStealthChip: document.getElementById("contacts-stealth-chip"),
+    realChatList: document.getElementById("real-chat-list"),
+    decoyChatList: document.getElementById("decoy-chat-list"),
+    lockVeil: document.getElementById("phone-lock-veil"),
+    channelVerPreview: document.getElementById("channel-ver-preview"),
+    prefVersionLabel: document.getElementById("pref-version-label"),
+    phoneDock: document.getElementById("phone-dock"),
+    dockIndicator: document.getElementById("dock-indicator"),
     btnCycleStealth: document.getElementById("btn-cycle-stealth"),
     stealthBtnLabel: document.getElementById("stealth-btn-label"),
     btnToggleDelete: document.getElementById("btn-toggle-delete"),
@@ -34,7 +48,12 @@
     decoyBtnLabel: document.getElementById("decoy-btn-label"),
     btnCycleDock: document.getElementById("btn-cycle-dock"),
     dockBtnLabel: document.getElementById("dock-btn-label"),
-    dockIndicator: document.getElementById("dock-indicator")
+    swAlwaysOffline: document.getElementById("sw-always-offline"),
+    swReadNoTick: document.getElementById("sw-read-no-tick"),
+    swLockDecoy: document.getElementById("sw-lock-decoy"),
+    swCustomEmojis: document.getElementById("sw-custom-emojis"),
+    swSaveDeleted: document.getElementById("sw-save-deleted"),
+    swFloatingNav: document.getElementById("sw-floating-nav")
   };
 
   var latestSha = "";
@@ -240,21 +259,30 @@
   }
 
   function initInteractiveStage() {
-    var stealthModes = [
-      { key: "normal", label: "Normal", status: "Online \u00B7 Normal mode", cls: "p-ticks" },
-      { key: "reply", label: "On Reply", status: "Frozen \u00B7 Read on reply", cls: "p-ticks mode-reply" },
-      { key: "ghost", label: "Ghost", status: "Offline \u00B7 Ghost mode", cls: "p-ticks mode-ghost" }
-    ];
-    var stealthIdx = 0;
-    var isDeleted = false;
-    var isDecoy = false;
-    var dockIdx = 0;
+    var dockKeys = ["chats", "contacts", "calls", "settings"];
     var dockNames = ["Chats", "Contacts", "Calls", "Settings"];
+
+    var state = {
+      dockIdx: 0,
+      inThread: false,
+      alwaysOffline: false,
+      readWithoutTick: false,
+      isDeleted: false,
+      isDecoy: false,
+      customEmojis: true,
+      floatingNav: true
+    };
 
     var pins = document.querySelectorAll(".pin[data-pin]");
     var cards = document.querySelectorAll(".hotspot-card[data-hotspot]");
     var mTabs = document.querySelectorAll(".m-hs-tab[data-m-tab]");
     var dockTabs = document.querySelectorAll(".dock-tab[data-dock-idx]");
+    var phoneViews = document.querySelectorAll(".phone-view[data-view]");
+    var chatRows = document.querySelectorAll(".chat-row[data-open-chat]");
+    var reactPills = document.querySelectorAll(".react-pill[data-react]");
+    var onlineDots = document.querySelectorAll(".online-dot");
+    var presenceLabels = document.querySelectorAll("[data-presence='online']");
+    var decoyTimer = null;
 
     function setActiveHotspot(key) {
       var i;
@@ -269,55 +297,147 @@
       }
     }
 
+    function setSwitch(el, on) {
+      if (el) {
+        el.setAttribute("aria-checked", on ? "true" : "false");
+      }
+    }
+
+    function applyViews() {
+      var activeKey = dockKeys[state.dockIdx];
+      var i;
+      for (i = 0; i < phoneViews.length; i++) {
+        var isMatch = phoneViews[i].getAttribute("data-view") === activeKey;
+        phoneViews[i].classList.toggle("is-active", isMatch);
+        phoneViews[i].setAttribute("aria-hidden", isMatch ? "false" : "true");
+      }
+      if (els.dockIndicator) {
+        els.dockIndicator.style.transform = "translateX(" + (state.dockIdx * 100) + "%)";
+      }
+      for (i = 0; i < dockTabs.length; i++) {
+        var activeTab = i === state.dockIdx;
+        dockTabs[i].classList.toggle("is-active", activeTab);
+        dockTabs[i].setAttribute("aria-selected", activeTab ? "true" : "false");
+      }
+      if (els.dockBtnLabel) {
+        els.dockBtnLabel.textContent = "Tab: " + dockNames[state.dockIdx];
+      }
+      if (els.subviewInbox && els.subviewThread) {
+        els.subviewInbox.classList.toggle("is-active", !state.inThread);
+        els.subviewInbox.setAttribute("aria-hidden", state.inThread ? "true" : "false");
+        els.subviewThread.classList.toggle("is-active", state.inThread);
+        els.subviewThread.setAttribute("aria-hidden", state.inThread ? "false" : "true");
+      }
+      if (els.phoneDock) {
+        els.phoneDock.classList.toggle("is-flat", !state.floatingNav);
+      }
+    }
+
     function applyStealth() {
-      var m = stealthModes[stealthIdx];
+      var modeLabel = "Normal";
+      var statusText = "Online \u00B7 Normal";
+      var tickCls = "p-ticks";
+      if (state.alwaysOffline) {
+        modeLabel = "Offline";
+        statusText = "Always Offline";
+        tickCls = "p-ticks mode-ghost";
+      } else if (state.readWithoutTick) {
+        modeLabel = "No Tick";
+        statusText = "Read without tick";
+        tickCls = "p-ticks mode-reply";
+      }
       if (els.phoneTicks) {
-        els.phoneTicks.className = m.cls;
+        els.phoneTicks.className = tickCls;
       }
       if (els.phoneModePill) {
-        els.phoneModePill.textContent = m.label;
+        els.phoneModePill.textContent = modeLabel;
       }
       if (els.phoneSub) {
-        els.phoneSub.textContent = m.status;
+        els.phoneSub.textContent = statusText;
       }
       if (els.stealthBtnLabel) {
-        els.stealthBtnLabel.textContent = "Mode: " + m.label;
+        els.stealthBtnLabel.textContent = "Mode: " + modeLabel;
       }
+      if (els.inboxStealthChip) {
+        els.inboxStealthChip.hidden = !state.alwaysOffline && !state.readWithoutTick;
+        els.inboxStealthChip.textContent = state.alwaysOffline ? "Always Offline" : "No Tick";
+      }
+      if (els.contactsStealthChip) {
+        els.contactsStealthChip.hidden = !state.alwaysOffline;
+      }
+      var i;
+      for (i = 0; i < onlineDots.length; i++) {
+        onlineDots[i].classList.toggle("is-offline", state.alwaysOffline);
+      }
+      for (i = 0; i < presenceLabels.length; i++) {
+        presenceLabels[i].textContent = state.alwaysOffline ? "hidden (Always Offline)" : "online";
+      }
+      setSwitch(els.swAlwaysOffline, state.alwaysOffline);
+      setSwitch(els.swReadNoTick, state.readWithoutTick);
     }
 
     function applyDelete() {
       if (els.phoneTargetBubble) {
-        els.phoneTargetBubble.classList.toggle("is-deleted", isDeleted);
+        els.phoneTargetBubble.classList.toggle("is-deleted", state.isDeleted);
       }
       if (els.phoneSavedTag) {
-        els.phoneSavedTag.hidden = !isDeleted;
+        els.phoneSavedTag.hidden = !state.isDeleted;
       }
       if (els.deleteBtnLabel) {
-        els.deleteBtnLabel.textContent = isDeleted ? "Restore Message" : "Simulate Delete";
+        els.deleteBtnLabel.textContent = state.isDeleted ? "Restore Message" : "Simulate Delete";
       }
+      setSwitch(els.swSaveDeleted, state.isDeleted);
     }
 
-    function applyDecoy() {
-      if (els.phoneThread) {
-        els.phoneThread.classList.toggle("is-blurred", isDecoy);
+    function applyCustomEmojis() {
+      if (els.phoneReactions) {
+        els.phoneReactions.classList.toggle("is-plain", !state.customEmojis);
       }
-      if (els.phoneDecoyView) {
-        els.phoneDecoyView.hidden = !isDecoy;
+      if (els.reactTag) {
+        els.reactTag.textContent = state.customEmojis ? "Custom" : "Standard";
       }
+      setSwitch(els.swCustomEmojis, state.customEmojis);
+    }
+
+    function applyDecoy(animateVeil) {
       if (els.decoyBtnLabel) {
-        els.decoyBtnLabel.textContent = isDecoy ? "Back to Real Chat" : "Switch to Decoy";
+        els.decoyBtnLabel.textContent = state.isDecoy ? "Back to Real Inbox" : "Switch to Decoy";
+      }
+      setSwitch(els.swLockDecoy, state.isDecoy);
+      if (decoyTimer) {
+        clearTimeout(decoyTimer);
+        decoyTimer = null;
+      }
+      var swap = function () {
+        if (els.realChatList) { els.realChatList.hidden = state.isDecoy; }
+        if (els.decoyChatList) { els.decoyChatList.hidden = !state.isDecoy; }
+      };
+      if (animateVeil && els.lockVeil && !reducedMotion) {
+        els.lockVeil.classList.add("is-active");
+        decoyTimer = setTimeout(function () {
+          swap();
+          els.lockVeil.classList.remove("is-active");
+        }, 180);
+      } else {
+        swap();
+        if (els.lockVeil) { els.lockVeil.classList.remove("is-active"); }
       }
     }
 
-    function applyDock() {
-      if (els.dockIndicator) {
-        els.dockIndicator.style.transform = "translateX(" + (dockIdx * 100) + "%)";
-      }
-      for (var i = 0; i < dockTabs.length; i++) {
-        dockTabs[i].classList.toggle("is-active", i === dockIdx);
-      }
-      if (els.dockBtnLabel) {
-        els.dockBtnLabel.textContent = "Tab: " + dockNames[dockIdx];
+    function openChatView(name, initials) {
+      if (els.phoneName && name) { els.phoneName.textContent = name; }
+      if (els.phoneAvatar && initials) { els.phoneAvatar.textContent = initials; }
+      state.dockIdx = 0;
+      state.inThread = true;
+      applyViews();
+    }
+
+    function goInboxView(animateVeil) {
+      state.dockIdx = 0;
+      state.inThread = false;
+      applyViews();
+      if (animateVeil) {
+        applyDecoy(true);
       }
     }
 
@@ -334,48 +454,136 @@
     }
     for (j = 0; j < dockTabs.length; j++) {
       dockTabs[j].addEventListener("click", function () {
-        dockIdx = Number(this.getAttribute("data-dock-idx")) || 0;
+        var nextIdx = Number(this.getAttribute("data-dock-idx")) || 0;
+        if (nextIdx === 0 && state.dockIdx === 0 && state.inThread) {
+          state.inThread = false;
+        } else {
+          state.dockIdx = nextIdx;
+        }
         setActiveHotspot("dock");
-        applyDock();
+        applyViews();
+      });
+    }
+    for (j = 0; j < chatRows.length; j++) {
+      chatRows[j].addEventListener("click", function () {
+        openChatView(this.getAttribute("data-open-chat"), this.getAttribute("data-open-initials"));
+      });
+    }
+    for (j = 0; j < reactPills.length; j++) {
+      reactPills[j].addEventListener("click", function () {
+        var active = this.classList.toggle("is-active");
+        var cnt = this.querySelector(".react-count");
+        if (cnt) {
+          var v = Number(cnt.textContent) || 0;
+          cnt.textContent = String(Math.max(0, active ? v + 1 : v - 1));
+        }
+      });
+    }
+
+    if (els.btnChatBack) {
+      els.btnChatBack.addEventListener("click", function () {
+        state.inThread = false;
+        applyViews();
       });
     }
 
     if (els.btnCycleStealth) {
       els.btnCycleStealth.addEventListener("click", function () {
-        stealthIdx = (stealthIdx + 1) % stealthModes.length;
-        setActiveHotspot("stealth");
-        if (isDecoy) {
-          isDecoy = false;
-          applyDecoy();
+        if (!state.alwaysOffline && !state.readWithoutTick) {
+          state.readWithoutTick = true;
+          state.alwaysOffline = false;
+        } else if (state.readWithoutTick && !state.alwaysOffline) {
+          state.alwaysOffline = true;
+          state.readWithoutTick = true;
+        } else {
+          state.alwaysOffline = false;
+          state.readWithoutTick = false;
         }
+        setActiveHotspot("stealth");
+        state.dockIdx = 0;
+        state.inThread = true;
+        applyStealth();
+        applyViews();
+      });
+    }
+
+    if (els.btnToggleDelete) {
+      els.btnToggleDelete.addEventListener("click", function () {
+        state.isDeleted = !state.isDeleted;
+        setActiveHotspot("history");
+        state.dockIdx = 0;
+        state.inThread = true;
+        applyDelete();
+        applyViews();
+      });
+    }
+
+    if (els.btnToggleDecoy) {
+      els.btnToggleDecoy.addEventListener("click", function () {
+        state.isDecoy = !state.isDecoy;
+        setActiveHotspot("lock");
+        goInboxView(true);
+      });
+    }
+
+    if (els.btnCycleDock) {
+      els.btnCycleDock.addEventListener("click", function () {
+        state.dockIdx = (state.dockIdx + 1) % dockNames.length;
+        if (state.dockIdx === 0) {
+          state.inThread = false;
+        }
+        setActiveHotspot("dock");
+        applyViews();
+      });
+    }
+
+    if (els.swAlwaysOffline) {
+      els.swAlwaysOffline.addEventListener("click", function () {
+        state.alwaysOffline = !state.alwaysOffline;
+        setActiveHotspot("stealth");
         applyStealth();
       });
     }
-    if (els.btnToggleDelete) {
-      els.btnToggleDelete.addEventListener("click", function () {
-        isDeleted = !isDeleted;
+    if (els.swReadNoTick) {
+      els.swReadNoTick.addEventListener("click", function () {
+        state.readWithoutTick = !state.readWithoutTick;
+        setActiveHotspot("stealth");
+        applyStealth();
+      });
+    }
+    if (els.swLockDecoy) {
+      els.swLockDecoy.addEventListener("click", function () {
+        state.isDecoy = !state.isDecoy;
+        setActiveHotspot("lock");
+        applyDecoy(false);
+      });
+    }
+    if (els.swCustomEmojis) {
+      els.swCustomEmojis.addEventListener("click", function () {
+        state.customEmojis = !state.customEmojis;
+        applyCustomEmojis();
+      });
+    }
+    if (els.swSaveDeleted) {
+      els.swSaveDeleted.addEventListener("click", function () {
+        state.isDeleted = !state.isDeleted;
         setActiveHotspot("history");
-        if (isDecoy) {
-          isDecoy = false;
-          applyDecoy();
-        }
         applyDelete();
       });
     }
-    if (els.btnToggleDecoy) {
-      els.btnToggleDecoy.addEventListener("click", function () {
-        isDecoy = !isDecoy;
-        setActiveHotspot("lock");
-        applyDecoy();
+    if (els.swFloatingNav) {
+      els.swFloatingNav.addEventListener("click", function () {
+        state.floatingNav = !state.floatingNav;
+        setSwitch(els.swFloatingNav, state.floatingNav);
+        applyViews();
       });
     }
-    if (els.btnCycleDock) {
-      els.btnCycleDock.addEventListener("click", function () {
-        dockIdx = (dockIdx + 1) % dockNames.length;
-        setActiveHotspot("dock");
-        applyDock();
-      });
-    }
+
+    applyStealth();
+    applyDelete();
+    applyCustomEmojis();
+    applyDecoy(false);
+    applyViews();
   }
 
   function initMagneticButtons() {
@@ -480,6 +688,8 @@
         if (els.menuVersion) { els.menuVersion.textContent = "v" + ver; }
         if (els.heroTitle) { els.heroTitle.textContent = "Vayu " + ver + " is live"; }
         if (els.heroMeta) { els.heroMeta.textContent = sizeLabel + " \u00B7 arm64-v8a \u00B7 Android 7.0+"; }
+        if (els.channelVerPreview) { els.channelVerPreview.textContent = ver; }
+        if (els.prefVersionLabel) { els.prefVersionLabel.textContent = "Vayu \u00B7 " + ver; }
 
         var match = (release.body || "").match(/\b[a-fA-F0-9]{64}\b/);
         if (match) {
