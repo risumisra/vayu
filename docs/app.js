@@ -1,18 +1,427 @@
 (function () {
-  var API_URL = "https://api.github.com/repos/risumisra/vayu/releases/latest";
+  var REPO_API = "https://api.github.com/repos/risumisra/vayu/releases/latest";
   var FALLBACK_URL = "https://github.com/risumisra/vayu/releases/latest";
+  var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var releaseMeta = document.getElementById("release-meta");
-  var downloadBtn = document.getElementById("download-btn");
-  var downloadLabel = document.getElementById("download-label");
-  var apkNote = document.getElementById("apk-note");
-  var shaText = document.getElementById("sha256-text");
-  var copyBtn = document.getElementById("copy-sha-btn");
-  var currentSha = "";
+  var els = {
+    topbar: document.getElementById("topbar"),
+    scrollFill: document.getElementById("scroll-rail-fill"),
+    skyCanvas: document.getElementById("sky-canvas"),
+    navDownload: document.getElementById("nav-download-btn"),
+    installDownload: document.getElementById("install-download-btn"),
+    installLabel: document.getElementById("install-download-label"),
+    navVersion: document.getElementById("nav-version"),
+    menuVersion: document.getElementById("menu-version"),
+    heroTitle: document.getElementById("hero-release-title"),
+    heroMeta: document.getElementById("hero-release-meta"),
+    shaValue: document.getElementById("sha256-value"),
+    copyShaBtn: document.getElementById("copy-sha-btn"),
+    menuOpenBtn: document.getElementById("menu-open-btn"),
+    menuCloseBtn: document.getElementById("menu-close-btn"),
+    menuOverlay: document.getElementById("menu-overlay"),
+    phoneSub: document.getElementById("phone-sub"),
+    phoneModePill: document.getElementById("phone-mode-pill"),
+    phoneTicks: document.getElementById("phone-ticks"),
+    phoneTargetBubble: document.getElementById("phone-target-bubble"),
+    phoneSavedTag: document.getElementById("phone-saved-tag"),
+    phoneThread: document.getElementById("phone-thread"),
+    phoneDecoyView: document.getElementById("phone-decoy-view"),
+    btnCycleStealth: document.getElementById("btn-cycle-stealth"),
+    stealthBtnLabel: document.getElementById("stealth-btn-label"),
+    btnToggleDelete: document.getElementById("btn-toggle-delete"),
+    deleteBtnLabel: document.getElementById("delete-btn-label"),
+    btnToggleDecoy: document.getElementById("btn-toggle-decoy"),
+    decoyBtnLabel: document.getElementById("decoy-btn-label"),
+    btnCycleDock: document.getElementById("btn-cycle-dock"),
+    dockBtnLabel: document.getElementById("dock-btn-label"),
+    dockIndicator: document.getElementById("dock-indicator")
+  };
+
+  var latestSha = "";
+
+  function initSkyCanvas() {
+    var canvas = els.skyCanvas;
+    if (!canvas || !canvas.getContext) {
+      return;
+    }
+    var ctx = canvas.getContext("2d");
+    var width = 0;
+    var height = 0;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var targetPx = 0;
+    var targetPy = 0;
+    var currentPx = 0;
+    var currentPy = 0;
+    var clouds = [];
+    var streaks = [];
+    var i;
+
+    for (i = 0; i < 10; i++) {
+      clouds.push({
+        x: Math.random(),
+        y: 0.16 + Math.random() * 0.72,
+        rx: 0.24 + Math.random() * 0.22,
+        ry: 0.08 + Math.random() * 0.09,
+        speed: 0.004 + Math.random() * 0.008,
+        alpha: 0.07 + Math.random() * 0.1,
+        warm: i % 3 === 0
+      });
+    }
+
+    for (i = 0; i < 18; i++) {
+      streaks.push({
+        x: Math.random(),
+        y: 0.08 + Math.random() * 0.84,
+        len: 0.06 + Math.random() * 0.11,
+        speed: 0.014 + Math.random() * 0.022,
+        alpha: 0.025 + Math.random() * 0.04
+      });
+    }
+
+    function resize() {
+      width = canvas.clientWidth || window.innerWidth;
+      height = canvas.clientHeight || window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    resize();
+    window.addEventListener("resize", resize, { passive: true });
+
+    if (!reducedMotion) {
+      window.addEventListener("mousemove", function (e) {
+        var nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+        var ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+        targetPx = nx * 12;
+        targetPy = ny * 12;
+      }, { passive: true });
+    }
+
+    var lastTime = performance.now();
+
+    function drawFrame(now) {
+      var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      currentPx += (targetPx - currentPx) * 0.06;
+      currentPy += (targetPy - currentPy) * 0.06;
+
+      var bg = ctx.createLinearGradient(0, 0, 0, height);
+      bg.addColorStop(0, "#12171D");
+      bg.addColorStop(0.46, "#1E2630");
+      bg.addColorStop(0.78, "#2B343E");
+      bg.addColorStop(1, "#5C5855");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, width, height);
+
+      var glow = ctx.createRadialGradient(
+        width * 0.52 + currentPx * 0.8,
+        height * 0.86 + currentPy * 0.4,
+        10,
+        width * 0.52,
+        height * 0.86,
+        Math.max(width, height) * 0.55
+      );
+      glow.addColorStop(0, "rgba(182, 168, 158, 0.22)");
+      glow.addColorStop(0.55, "rgba(106, 100, 96, 0.12)");
+      glow.addColorStop(1, "rgba(18, 23, 29, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+
+      for (var c = 0; c < clouds.length; c++) {
+        var cl = clouds[c];
+        if (!reducedMotion) {
+          cl.x += cl.speed * dt;
+          if (cl.x - cl.rx > 1.2) {
+            cl.x = -cl.rx - 0.15;
+          }
+        }
+        var cx = cl.x * width + currentPx * (0.4 + c * 0.06);
+        var cy = cl.y * height + currentPy * (0.3 + c * 0.05);
+        var rad = Math.max(width * cl.rx, height * cl.ry);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, (height * cl.ry) / Math.max(1, rad));
+        var g = ctx.createRadialGradient(0, 0, 0, 0, 0, rad);
+        if (cl.warm) {
+          g.addColorStop(0, "rgba(196, 186, 176, " + cl.alpha.toFixed(3) + ")");
+          g.addColorStop(0.5, "rgba(106, 100, 96, " + (cl.alpha * 0.45).toFixed(3) + ")");
+          g.addColorStop(1, "rgba(18, 23, 29, 0)");
+        } else {
+          g.addColorStop(0, "rgba(180, 194, 200, " + cl.alpha.toFixed(3) + ")");
+          g.addColorStop(0.55, "rgba(43, 52, 62, " + (cl.alpha * 0.5).toFixed(3) + ")");
+          g.addColorStop(1, "rgba(18, 23, 29, 0)");
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.lineWidth = 1;
+      for (var s = 0; s < streaks.length; s++) {
+        var st = streaks[s];
+        if (!reducedMotion) {
+          st.x += st.speed * dt;
+          if (st.x > 1.2) {
+            st.x = -st.len - 0.1;
+          }
+        }
+        var sx = st.x * width + currentPx * 0.6;
+        var sy = st.y * height + currentPy * 0.4;
+        var sl = st.len * width;
+        var sg = ctx.createLinearGradient(sx, sy, sx + sl, sy);
+        sg.addColorStop(0, "rgba(220, 228, 222, 0)");
+        sg.addColorStop(0.5, "rgba(220, 228, 222, " + st.alpha.toFixed(3) + ")");
+        sg.addColorStop(1, "rgba(220, 228, 222, 0)");
+        ctx.strokeStyle = sg;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + sl, sy);
+        ctx.stroke();
+      }
+
+      if (!reducedMotion) {
+        requestAnimationFrame(drawFrame);
+      }
+    }
+
+    drawFrame(lastTime);
+  }
+
+  function initScrollChrome() {
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var y = window.scrollY || window.pageYOffset || 0;
+      if (els.topbar) {
+        els.topbar.classList.toggle("is-scrolled", y > 28);
+      }
+      if (els.scrollFill) {
+        var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        var ratio = Math.max(0.06, Math.min(1, y / max));
+        els.scrollFill.style.transform = "scaleY(" + ratio.toFixed(4) + ")";
+      }
+    }
+    window.addEventListener("scroll", function () {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    }, { passive: true });
+    update();
+  }
+
+  function initMenu() {
+    if (!els.menuOpenBtn || !els.menuOverlay) {
+      return;
+    }
+    function setOpen(open) {
+      els.menuOverlay.classList.toggle("is-open", open);
+      els.menuOverlay.setAttribute("aria-hidden", open ? "false" : "true");
+      els.menuOpenBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      document.body.style.overflow = open ? "hidden" : "";
+    }
+    els.menuOpenBtn.addEventListener("click", function () { setOpen(true); });
+    if (els.menuCloseBtn) {
+      els.menuCloseBtn.addEventListener("click", function () { setOpen(false); });
+    }
+    var links = els.menuOverlay.querySelectorAll("[data-menu-link]");
+    for (var i = 0; i < links.length; i++) {
+      links[i].addEventListener("click", function () { setOpen(false); });
+    }
+    window.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && els.menuOverlay.classList.contains("is-open")) {
+        setOpen(false);
+      }
+    });
+  }
+
+  function initInteractiveStage() {
+    var stealthModes = [
+      { key: "normal", label: "Normal", status: "Online \u00B7 Normal mode", cls: "p-ticks" },
+      { key: "reply", label: "On Reply", status: "Frozen \u00B7 Read on reply", cls: "p-ticks mode-reply" },
+      { key: "ghost", label: "Ghost", status: "Offline \u00B7 Ghost mode", cls: "p-ticks mode-ghost" }
+    ];
+    var stealthIdx = 0;
+    var isDeleted = false;
+    var isDecoy = false;
+    var dockIdx = 0;
+    var dockNames = ["Chats", "Contacts", "Calls", "Settings"];
+
+    var pins = document.querySelectorAll(".pin[data-pin]");
+    var cards = document.querySelectorAll(".hotspot-card[data-hotspot]");
+    var mTabs = document.querySelectorAll(".m-hs-tab[data-m-tab]");
+    var dockTabs = document.querySelectorAll(".dock-tab[data-dock-idx]");
+
+    function setActiveHotspot(key) {
+      var i;
+      for (i = 0; i < pins.length; i++) {
+        pins[i].classList.toggle("is-active", pins[i].getAttribute("data-pin") === key);
+      }
+      for (i = 0; i < cards.length; i++) {
+        cards[i].classList.toggle("is-active", cards[i].getAttribute("data-hotspot") === key);
+      }
+      for (i = 0; i < mTabs.length; i++) {
+        mTabs[i].classList.toggle("is-active", mTabs[i].getAttribute("data-m-tab") === key);
+      }
+    }
+
+    function applyStealth() {
+      var m = stealthModes[stealthIdx];
+      if (els.phoneTicks) {
+        els.phoneTicks.className = m.cls;
+      }
+      if (els.phoneModePill) {
+        els.phoneModePill.textContent = m.label;
+      }
+      if (els.phoneSub) {
+        els.phoneSub.textContent = m.status;
+      }
+      if (els.stealthBtnLabel) {
+        els.stealthBtnLabel.textContent = "Mode: " + m.label;
+      }
+    }
+
+    function applyDelete() {
+      if (els.phoneTargetBubble) {
+        els.phoneTargetBubble.classList.toggle("is-deleted", isDeleted);
+      }
+      if (els.phoneSavedTag) {
+        els.phoneSavedTag.hidden = !isDeleted;
+      }
+      if (els.deleteBtnLabel) {
+        els.deleteBtnLabel.textContent = isDeleted ? "Restore Message" : "Simulate Delete";
+      }
+    }
+
+    function applyDecoy() {
+      if (els.phoneThread) {
+        els.phoneThread.classList.toggle("is-blurred", isDecoy);
+      }
+      if (els.phoneDecoyView) {
+        els.phoneDecoyView.hidden = !isDecoy;
+      }
+      if (els.decoyBtnLabel) {
+        els.decoyBtnLabel.textContent = isDecoy ? "Back to Real Chat" : "Switch to Decoy";
+      }
+    }
+
+    function applyDock() {
+      if (els.dockIndicator) {
+        els.dockIndicator.style.transform = "translateX(" + (dockIdx * 100) + "%)";
+      }
+      for (var i = 0; i < dockTabs.length; i++) {
+        dockTabs[i].classList.toggle("is-active", i === dockIdx);
+      }
+      if (els.dockBtnLabel) {
+        els.dockBtnLabel.textContent = "Tab: " + dockNames[dockIdx];
+      }
+    }
+
+    var j;
+    for (j = 0; j < pins.length; j++) {
+      pins[j].addEventListener("click", function () {
+        setActiveHotspot(this.getAttribute("data-pin"));
+      });
+    }
+    for (j = 0; j < mTabs.length; j++) {
+      mTabs[j].addEventListener("click", function () {
+        setActiveHotspot(this.getAttribute("data-m-tab"));
+      });
+    }
+    for (j = 0; j < dockTabs.length; j++) {
+      dockTabs[j].addEventListener("click", function () {
+        dockIdx = Number(this.getAttribute("data-dock-idx")) || 0;
+        setActiveHotspot("dock");
+        applyDock();
+      });
+    }
+
+    if (els.btnCycleStealth) {
+      els.btnCycleStealth.addEventListener("click", function () {
+        stealthIdx = (stealthIdx + 1) % stealthModes.length;
+        setActiveHotspot("stealth");
+        if (isDecoy) {
+          isDecoy = false;
+          applyDecoy();
+        }
+        applyStealth();
+      });
+    }
+    if (els.btnToggleDelete) {
+      els.btnToggleDelete.addEventListener("click", function () {
+        isDeleted = !isDeleted;
+        setActiveHotspot("history");
+        if (isDecoy) {
+          isDecoy = false;
+          applyDecoy();
+        }
+        applyDelete();
+      });
+    }
+    if (els.btnToggleDecoy) {
+      els.btnToggleDecoy.addEventListener("click", function () {
+        isDecoy = !isDecoy;
+        setActiveHotspot("lock");
+        applyDecoy();
+      });
+    }
+    if (els.btnCycleDock) {
+      els.btnCycleDock.addEventListener("click", function () {
+        dockIdx = (dockIdx + 1) % dockNames.length;
+        setActiveHotspot("dock");
+        applyDock();
+      });
+    }
+  }
+
+  function initMagneticButtons() {
+    if (reducedMotion || window.innerWidth < 900) {
+      return;
+    }
+    var btns = document.querySelectorAll(".magnetic");
+    for (var i = 0; i < btns.length; i++) {
+      (function (btn) {
+        btn.addEventListener("mousemove", function (e) {
+          var r = btn.getBoundingClientRect();
+          var x = (e.clientX - r.left - r.width / 2) * 0.14;
+          var y = (e.clientY - r.top - r.height / 2) * 0.18;
+          btn.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+        });
+        btn.addEventListener("mouseleave", function () {
+          btn.style.transform = "";
+        });
+      })(btns[i]);
+    }
+  }
+
+  function initReveals() {
+    var nodes = document.querySelectorAll(".reveal");
+    if (reducedMotion || !("IntersectionObserver" in window)) {
+      for (var i = 0; i < nodes.length; i++) {
+        nodes[i].classList.add("is-visible");
+      }
+      return;
+    }
+    var obs = new IntersectionObserver(function (entries) {
+      for (var k = 0; k < entries.length; k++) {
+        if (entries[k].isIntersecting) {
+          entries[k].target.classList.add("is-visible");
+          obs.unobserve(entries[k].target);
+        }
+      }
+    }, { threshold: 0.12 });
+    for (var n = 0; n < nodes.length; n++) {
+      obs.observe(nodes[n]);
+    }
+  }
 
   function formatMb(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) {
-      return "";
+      return "77.8 MB";
     }
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
   }
@@ -24,83 +433,86 @@
     return tag.replace(/^v/i, "").split("-")[0] || "03.02.48";
   }
 
-  if (copyBtn) {
-    copyBtn.addEventListener("click", function () {
-      if (!currentSha || !navigator.clipboard) {
+  function initCopySha() {
+    if (!els.copyShaBtn) {
+      return;
+    }
+    els.copyShaBtn.addEventListener("click", function () {
+      if (!latestSha || !navigator.clipboard) {
         return;
       }
-      navigator.clipboard.writeText(currentSha).then(function () {
-        copyBtn.textContent = "Copied";
+      navigator.clipboard.writeText(latestSha).then(function () {
+        els.copyShaBtn.textContent = "Copied";
         setTimeout(function () {
-          copyBtn.textContent = "Copy";
+          els.copyShaBtn.textContent = "Copy";
         }, 1600);
       }).catch(function () {});
     });
   }
 
-  fetch(API_URL, { headers: { Accept: "application/vnd.github+json" } })
-    .then(function (res) {
-      if (!res.ok) {
-        throw new Error("HTTP " + res.status);
-      }
-      return res.json();
-    })
-    .then(function (release) {
-      var ver = cleanVersion(release.tag_name);
-      var assets = Array.isArray(release.assets) ? release.assets : [];
-      var apk = assets.find(function (a) {
-        return /\.apk$/i.test(a.name) && /arm64/i.test(a.name);
-      }) || assets.find(function (a) {
-        return /\.apk$/i.test(a.name);
-      });
-      var shaAsset = assets.find(function (a) {
-        return /\.sha256$/i.test(a.name);
-      });
-
-      var sizeLabel = apk ? formatMb(apk.size) : "";
-      if (releaseMeta) {
-        releaseMeta.textContent = "v" + ver + (sizeLabel ? " \u00B7 " + sizeLabel : "") + " \u00B7 Android 7.0+";
-      }
-      if (downloadBtn) {
-        downloadBtn.href = (apk && apk.browser_download_url) ? apk.browser_download_url : (release.html_url || FALLBACK_URL);
-      }
-      if (downloadLabel) {
-        downloadLabel.textContent = "Download Vayu " + ver;
-      }
-      if (apkNote) {
-        apkNote.textContent = "Version " + ver + (sizeLabel ? " \u00B7 " + sizeLabel : "") + " \u00B7 Free and open source";
-      }
-
-      var match = (release.body || "").match(/\b[a-fA-F0-9]{64}\b/);
-      if (match) {
-        currentSha = match[0].toLowerCase();
-        if (shaText) {
-          shaText.textContent = currentSha;
+  function hydrateRelease() {
+    fetch(REPO_API, { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (res) {
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
         }
-        if (copyBtn) {
-          copyBtn.disabled = false;
+        return res.json();
+      })
+      .then(function (release) {
+        var ver = cleanVersion(release.tag_name);
+        var assets = Array.isArray(release.assets) ? release.assets : [];
+        var apk = assets.find(function (a) {
+          return /\.apk$/i.test(a.name) && /arm64/i.test(a.name);
+        }) || assets.find(function (a) {
+          return /\.apk$/i.test(a.name);
+        });
+        var shaAsset = assets.find(function (a) {
+          return /\.sha256$/i.test(a.name);
+        });
+
+        var apkUrl = (apk && apk.browser_download_url) ? apk.browser_download_url : (release.html_url || FALLBACK_URL);
+        var sizeLabel = apk ? formatMb(apk.size) : "77.8 MB";
+
+        if (els.navDownload) { els.navDownload.href = apkUrl; }
+        if (els.installDownload) { els.installDownload.href = apkUrl; }
+        if (els.installLabel) { els.installLabel.textContent = "Download Vayu " + ver; }
+        if (els.navVersion) { els.navVersion.textContent = "v" + ver; }
+        if (els.menuVersion) { els.menuVersion.textContent = "v" + ver; }
+        if (els.heroTitle) { els.heroTitle.textContent = "Vayu " + ver + " is live"; }
+        if (els.heroMeta) { els.heroMeta.textContent = sizeLabel + " \u00B7 arm64-v8a \u00B7 Android 7.0+"; }
+
+        var match = (release.body || "").match(/\b[a-fA-F0-9]{64}\b/);
+        if (match) {
+          latestSha = match[0].toLowerCase();
+          if (els.shaValue) { els.shaValue.textContent = latestSha; }
+          if (els.copyShaBtn) { els.copyShaBtn.disabled = false; }
+        } else if (shaAsset && shaAsset.browser_download_url) {
+          fetch(shaAsset.browser_download_url)
+            .then(function (r) { return r.ok ? r.text() : ""; })
+            .then(function (txt) {
+              var m = txt.match(/\b[a-fA-F0-9]{64}\b/);
+              if (m) {
+                latestSha = m[0].toLowerCase();
+                if (els.shaValue) { els.shaValue.textContent = latestSha; }
+                if (els.copyShaBtn) { els.copyShaBtn.disabled = false; }
+              }
+            })
+            .catch(function () {});
         }
-      } else if (shaAsset && shaAsset.browser_download_url) {
-        fetch(shaAsset.browser_download_url)
-          .then(function (r) { return r.ok ? r.text() : ""; })
-          .then(function (txt) {
-            var m = txt.match(/\b[a-fA-F0-9]{64}\b/);
-            if (m) {
-              currentSha = m[0].toLowerCase();
-              if (shaText) {
-                shaText.textContent = currentSha;
-              }
-              if (copyBtn) {
-                copyBtn.disabled = false;
-              }
-            }
-          })
-          .catch(function () {});
-      }
-    })
-    .catch(function () {
-      if (downloadBtn) {
-        downloadBtn.href = FALLBACK_URL;
-      }
-    });
+      })
+      .catch(function () {
+        if (els.shaValue) {
+          els.shaValue.textContent = "Visit GitHub Releases to verify the latest SHA-256 digest.";
+        }
+      });
+  }
+
+  initSkyCanvas();
+  initScrollChrome();
+  initMenu();
+  initInteractiveStage();
+  initMagneticButtons();
+  initReveals();
+  initCopySha();
+  hydrateRelease();
 })();
