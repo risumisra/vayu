@@ -141,9 +141,13 @@
 -keep class ru.noties.jlatexmath.** { *; }
 -dontwarn org.scilab.forge.jlatexmath.**
 
+-keepattributes SourceFile,LineNumberTable
 -keep class org.telegram.messenger.GcmPushListenerService { *; }
+-keep class org.telegram.messenger.PushListenerController { *; }
 -keep class com.barbarik.vayu.updater.VayuFileProvider { <init>(); }
 -keep class com.barbarik.vayu.stats.VayuStatsClient { public static void reportIfDue(android.content.Context); }
+-keep class com.barbarik.vayu.push.VayuPushRelay { *; }
+-keep class com.barbarik.vayu.crash.VayuCrashReporter { *; }
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }

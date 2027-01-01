@@ -22,6 +22,7 @@ import com.barbarik.vayu.data.VayuDatabase;
 import com.barbarik.vayu.ghost.LastSeenController;
 import com.barbarik.vayu.ghost.ReadReceiptEngine;
 import com.barbarik.vayu.panic.PanicController;
+import com.barbarik.vayu.push.VayuPushRelay;
 import com.barbarik.vayu.theme.VayuThemes;
 import com.barbarik.vayu.updater.VayuUpdater;
 import com.exteragram.messenger.ExteraConfig;
@@ -30,7 +31,9 @@ import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.ui.PluginsActivity;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
@@ -112,6 +115,11 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_VAYU_CUSTOM_EMOJIS = 50;
     private static final int ID_QUIET_VIEW_ONCE = 51;
     private static final int ID_ANONYMOUS_STATS = 52;
+    private static final int ID_INSTANT_PUSH = 53;
+    private static final int ID_PUSH_STATUS = 54;
+    private static final int ID_TEST_PUSH = 55;
+    private static final int ID_KEEP_ALIVE = 56;
+    private static final int ID_CRASH_REPORTS = 57;
 
     private static final class Row {
         final int id;
@@ -267,10 +275,19 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(ID_APP_ICONS, TYPE_SETTINGS, "Launcher App Icons", "", false, false));
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
+        rows.add(new Row(0, TYPE_HEADER, "Notifications", null, false, false));
+        rows.add(new Row(ID_INSTANT_PUSH, TYPE_CHECK, "Instant High-Priority Push", null, VayuConfig.isInstantPushEnabled(), true));
+        rows.add(new Row(ID_PUSH_STATUS, TYPE_SETTINGS, "Push Delivery Status", VayuPushRelay.getStatusLabel(getParentActivity()), false, true));
+        rows.add(new Row(ID_TEST_PUSH, TYPE_SETTINGS, "Test Instant Push", "Send ping", false, true));
+        boolean keepAliveOn = MessagesController.getGlobalNotificationsSettings().getBoolean("pushService", MessagesController.getMainSettings(currentAccount).getBoolean("keepAliveService", false));
+        rows.add(new Row(ID_KEEP_ALIVE, TYPE_CHECK, "Keep-Alive Background Service", null, keepAliveOn, false));
+        rows.add(new Row(0, TYPE_INFO, "Delivers messages within seconds under normal battery settings without requiring unlimited battery. Keep-Alive is optional for phones without Google Play Services.", null, false, false));
+
         rows.add(new Row(0, TYPE_HEADER, "Advanced", null, false, false));
         rows.add(new Row(ID_QUIET_VIEW_ONCE, TYPE_CHECK, "Quiet View-Once Saving", null, VayuConfig.isQuietViewOnceEnabled(), true));
-        rows.add(new Row(ID_ANONYMOUS_STATS, TYPE_CHECK, "Anonymous Usage Stats", null, VayuConfig.isAnonymousStatsEnabled(), false));
-        rows.add(new Row(0, TYPE_INFO, "Quiet View-Once Saving lets you save view-once media in the background without opening it. Anonymous Usage Stats shares app version and feature counts to improve Vayu. Never sends Telegram accounts, chats, or personal data.", null, false, false));
+        rows.add(new Row(ID_ANONYMOUS_STATS, TYPE_CHECK, "Anonymous Usage Stats", null, VayuConfig.isAnonymousStatsEnabled(), true));
+        rows.add(new Row(ID_CRASH_REPORTS, TYPE_CHECK, "Crash Reports", null, VayuConfig.isCrashReportsEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "Quiet View-Once Saving lets you save view-once media in the background without opening it. Anonymous Usage Stats shares app version and feature counts to improve Vayu. Crash Reports detect crashes on next launch and ask before sending technical error details to the developer. Never sends Telegram accounts, chats, or personal data.", null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "Updates", null, false, false));
         String versionLabel = getParentActivity() != null ? VayuUpdater.getCurrentVersionLabel(getParentActivity()) : "";
@@ -536,6 +553,48 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_ANONYMOUS_STATS: {
                 boolean next = !VayuConfig.isAnonymousStatsEnabled();
                 VayuConfig.setAnonymousStatsEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_INSTANT_PUSH: {
+                boolean next = !VayuConfig.isInstantPushEnabled();
+                VayuConfig.setInstantPushEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                VayuPushRelay.onToggleChanged(context, next);
+                rebuildRows();
+                break;
+            }
+            case ID_PUSH_STATUS:
+                VayuPushRelay.ensureSynced(context);
+                Toast.makeText(context, VayuPushRelay.getStatusLabel(context), Toast.LENGTH_SHORT).show();
+                rebuildRows();
+                break;
+            case ID_TEST_PUSH:
+                Toast.makeText(context, "Sending test ping...", Toast.LENGTH_SHORT).show();
+                VayuPushRelay.sendTestPing(
+                        context,
+                        () -> Toast.makeText(context, "Test push dispatched", Toast.LENGTH_SHORT).show(),
+                        () -> Toast.makeText(context, "Relay not registered yet", Toast.LENGTH_SHORT).show()
+                );
+                break;
+            case ID_KEEP_ALIVE: {
+                boolean current = MessagesController.getGlobalNotificationsSettings().getBoolean("pushService", MessagesController.getMainSettings(currentAccount).getBoolean("keepAliveService", false));
+                boolean next = !current;
+                MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushService", next).apply();
+                MessagesController.getMainSettings(currentAccount).edit().putBoolean("keepAliveService", next).apply();
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                ApplicationLoader.startPushService();
+                break;
+            }
+            case ID_CRASH_REPORTS: {
+                boolean next = !VayuConfig.isCrashReportsEnabled();
+                VayuConfig.setCrashReportsEnabled(next);
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(next);
                 }

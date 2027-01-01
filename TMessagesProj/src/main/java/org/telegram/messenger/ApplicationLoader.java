@@ -414,6 +414,7 @@ public class ApplicationLoader extends Application implements Provider {
         applicationHandler = new Handler(applicationContext.getMainLooper());
 
         RemoteUtils.initCached();
+        com.barbarik.vayu.crash.VayuCrashReporter.install(this);
         com.barbarik.vayu.data.VayuDatabase.getInstance().hydrateAsync();
         AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
 

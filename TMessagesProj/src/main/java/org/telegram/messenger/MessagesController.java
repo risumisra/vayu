@@ -16404,6 +16404,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (type == 1) {
             GramWalletStorage.wipeForUser(ApplicationLoader.applicationContext, currentAccount, getUserConfig().getClientUserId());
             unregistedPush();
+            com.barbarik.vayu.push.VayuPushRelay.unregisterRelay(ApplicationLoader.applicationContext);
             TLRPC.TL_auth_logOut req = new TLRPC.TL_auth_logOut();
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 getConnectionsManager().cleanup(false);

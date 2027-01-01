@@ -111,8 +111,12 @@ android {
         buildConfigField 'boolean', 'DEBUG_PRIVATE_VERSION', 'false'
         def vayuStatsEndpoint = (project.hasProperty("VAYU_STATS_ENDPOINT") ? project.property("VAYU_STATS_ENDPOINT").toString() : localProperties.getProperty("VAYU_STATS_ENDPOINT", "")).replace("\\", "\\\\").replace("\"", "\\\"")
         def vayuStatsToken = (project.hasProperty("VAYU_STATS_TOKEN") ? project.property("VAYU_STATS_TOKEN").toString() : localProperties.getProperty("VAYU_STATS_TOKEN", "")).replace("\\", "\\\\").replace("\"", "\\\"")
+        def vayuPushRelayUrl = (project.hasProperty("VAYU_PUSH_RELAY_URL") ? project.property("VAYU_PUSH_RELAY_URL").toString() : localProperties.getProperty("VAYU_PUSH_RELAY_URL", "")).replace("\\", "\\\\").replace("\"", "\\\"")
+        def vayuCrashEndpoint = (project.hasProperty("VAYU_CRASH_ENDPOINT") ? project.property("VAYU_CRASH_ENDPOINT").toString() : localProperties.getProperty("VAYU_CRASH_ENDPOINT", "")).replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField 'String', 'VAYU_STATS_ENDPOINT', "\"${vayuStatsEndpoint}\""
         buildConfigField 'String', 'VAYU_STATS_TOKEN', "\"${vayuStatsToken}\""
+        buildConfigField 'String', 'VAYU_PUSH_RELAY_URL', "\"${vayuPushRelayUrl}\""
+        buildConfigField 'String', 'VAYU_CRASH_ENDPOINT', "\"${vayuCrashEndpoint}\""
 
         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
         resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API", "")

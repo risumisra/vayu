@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Report a bug in Vayu for Android
 title: ''
 labels: ''
 assignees: ''
@@ -8,25 +8,17 @@ assignees: ''
 ---
 
 **Describe the bug**
-A clear and concise description of what the bug is.
+A clear and concise description of what happened.
 
 **To Reproduce**
-Steps to reproduce the behavior:
 1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+2. Tap '...'
+3. See error
 
 **Expected behavior**
-A clear and concise description of what you expected to happen.
+What you expected Vayu to do.
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
-
-**Smartphone (please complete the following information):**
- - Device: [e.g. Google Pixel 6]
- - OS: [e.g. Android 12L]
- - Version [e.g. 8.7.2]
-
-**Additional context**
-Add any other context about the problem here.
+**Device Details**
+- Device: [e.g. Pixel 8]
+- Android Version: [e.g. Android 15]
+- Vayu Version: [e.g. 03.02.48]

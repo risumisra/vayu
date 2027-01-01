@@ -650,4 +650,20 @@ public final class VayuConfig {
     public static void setStatsLastSentMs(long ms) {
         getPrefs().edit().putLong("vayu_stats_last_sent_ms", ms).apply();
     }
+
+    public static boolean isInstantPushEnabled() {
+        return getPrefs().getBoolean("instant_push_enabled", true);
+    }
+
+    public static void setInstantPushEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("instant_push_enabled", enabled).apply();
+    }
+
+    public static boolean isCrashReportsEnabled() {
+        return getPrefs().getBoolean("crash_reports_enabled", true);
+    }
+
+    public static void setCrashReportsEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("crash_reports_enabled", enabled).apply();
+    }
 }
