@@ -2,8 +2,10 @@
   var REPO_API = "https://api.github.com/repos/risumisra/vayu/releases/latest";
   var FALLBACK_URL = "https://github.com/risumisra/vayu/releases/latest";
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var isFinePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
 
   var els = {
+    cursorCanvas: document.getElementById("cursor-canvas"),
     topbar: document.getElementById("topbar"),
     scrollFill: document.getElementById("scroll-rail-fill"),
     skyCanvas: document.getElementById("sky-canvas"),
@@ -21,18 +23,23 @@
     menuOverlay: document.getElementById("menu-overlay"),
     subviewInbox: document.getElementById("subview-inbox"),
     subviewThread: document.getElementById("subview-thread"),
+    subviewSettingsHome: document.getElementById("subview-settings-home"),
+    subviewVayuPrefs: document.getElementById("subview-vayu-prefs"),
     btnChatBack: document.getElementById("btn-chat-back"),
+    btnOpenVayuPrefs: document.getElementById("btn-open-vayu-prefs"),
+    btnPrefsBack: document.getElementById("btn-prefs-back"),
+    btnProfileToSettings: document.getElementById("btn-profile-to-settings"),
     phoneAvatar: document.getElementById("phone-avatar"),
     phoneName: document.getElementById("phone-name"),
     phoneSub: document.getElementById("phone-sub"),
-    phoneModePill: document.getElementById("phone-mode-pill"),
     phoneTicks: document.getElementById("phone-ticks"),
     phoneTargetBubble: document.getElementById("phone-target-bubble"),
     phoneSavedTag: document.getElementById("phone-saved-tag"),
     phoneReactions: document.getElementById("phone-reactions"),
+    inlineCustomBadge: document.getElementById("inline-custom-badge"),
     reactTag: document.getElementById("react-tag"),
     inboxStealthChip: document.getElementById("inbox-stealth-chip"),
-    contactsStealthChip: document.getElementById("contacts-stealth-chip"),
+    profileStatusTxt: document.getElementById("profile-status-txt"),
     realChatList: document.getElementById("real-chat-list"),
     decoyChatList: document.getElementById("decoy-chat-list"),
     lockVeil: document.getElementById("phone-lock-veil"),
@@ -48,7 +55,7 @@
     decoyBtnLabel: document.getElementById("decoy-btn-label"),
     btnCycleDock: document.getElementById("btn-cycle-dock"),
     dockBtnLabel: document.getElementById("dock-btn-label"),
-    swAlwaysOffline: document.getElementById("sw-always-offline"),
+    swStayOffline: document.getElementById("sw-stay-offline"),
     swReadNoTick: document.getElementById("sw-read-no-tick"),
     swLockDecoy: document.getElementById("sw-lock-decoy"),
     swCustomEmojis: document.getElementById("sw-custom-emojis"),
@@ -57,6 +64,165 @@
   };
 
   var latestSha = "";
+
+  function initCursorGalaxy() {
+    var canvas = els.cursorCanvas;
+    if (!canvas || !canvas.getContext || reducedMotion || !isFinePointer) {
+      if (canvas) {
+        canvas.style.display = "none";
+      }
+      return;
+    }
+    var ctx = canvas.getContext("2d");
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var width = 0;
+    var height = 0;
+    var particles = [];
+    var ripples = [];
+    var lastX = -999;
+    var lastY = -999;
+    var rafId = null;
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function isDarkZone(clientY) {
+      var hero = document.querySelector(".hero");
+      var footer = document.querySelector(".footer");
+      if (hero) {
+        var hr = hero.getBoundingClientRect();
+        if (clientY >= hr.top && clientY <= hr.bottom) {
+          return true;
+        }
+      }
+      if (footer) {
+        var fr = footer.getBoundingClientRect();
+        if (clientY >= fr.top && clientY <= fr.bottom) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function startLoop() {
+      if (rafId === null) {
+        rafId = requestAnimationFrame(step);
+      }
+    }
+
+    function spawnBurst(x, y, count) {
+      var dark = isDarkZone(y);
+      for (var i = 0; i < count; i++) {
+        if (particles.length >= 42) {
+          particles.shift();
+        }
+        var angle = Math.random() * Math.PI * 2;
+        var speed = 0.25 + Math.random() * 0.85;
+        particles.push({
+          x: x + (Math.random() - 0.5) * 6,
+          y: y + (Math.random() - 0.5) * 6,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 1 + Math.random() * 1.5,
+          life: 1,
+          decay: 0.018 + Math.random() * 0.016,
+          dark: dark
+        });
+      }
+      startLoop();
+    }
+
+    function step() {
+      ctx.clearRect(0, 0, width, height);
+      var i;
+      var j;
+
+      for (i = particles.length - 1; i >= 0; i--) {
+        var p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.985;
+        p.vy *= 0.985;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        var col = p.dark ? "220,228,222" : "17,20,24";
+        ctx.fillStyle = "rgba(" + col + "," + (p.life * 0.65).toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (i = 0; i < particles.length; i++) {
+        var a = particles[i];
+        for (j = i + 1; j < particles.length; j++) {
+          var b = particles[j];
+          var dx = a.x - b.x;
+          var dy = a.y - b.y;
+          var d2 = dx * dx + dy * dy;
+          if (d2 < 3600) {
+            var lineAlpha = (1 - d2 / 3600) * Math.min(a.life, b.life) * 0.24;
+            var lc = a.dark ? "220,228,222" : "17,20,24";
+            ctx.strokeStyle = "rgba(" + lc + "," + lineAlpha.toFixed(3) + ")";
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      for (i = ripples.length - 1; i >= 0; i--) {
+        var rp = ripples[i];
+        rp.r += 2.2;
+        rp.alpha -= 0.028;
+        if (rp.alpha <= 0) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        var rc = rp.dark ? "220,228,222" : "17,20,24";
+        ctx.strokeStyle = "rgba(" + rc + "," + rp.alpha.toFixed(3) + ")";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (particles.length > 0 || ripples.length > 0) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        rafId = null;
+      }
+    }
+
+    resize();
+    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("mousemove", function (e) {
+      var dist = Math.hypot(e.clientX - lastX, e.clientY - lastY);
+      if (dist > 14) {
+        lastX = e.clientX;
+        lastY = e.clientY;
+        spawnBurst(e.clientX, e.clientY, 1);
+      }
+    }, { passive: true });
+
+    window.addEventListener("mousedown", function (e) {
+      var dark = isDarkZone(e.clientY);
+      if (ripples.length >= 6) {
+        ripples.shift();
+      }
+      ripples.push({ x: e.clientX, y: e.clientY, r: 6, alpha: 0.42, dark: dark });
+      spawnBurst(e.clientX, e.clientY, 6);
+    }, { passive: true });
+  }
 
   function initSkyCanvas() {
     var canvas = els.skyCanvas;
@@ -259,13 +425,14 @@
   }
 
   function initInteractiveStage() {
-    var dockKeys = ["chats", "contacts", "calls", "settings"];
-    var dockNames = ["Chats", "Contacts", "Calls", "Settings"];
+    var dockKeys = ["chats", "contacts", "settings", "profile"];
+    var dockNames = ["Chats", "Contacts", "Settings", "Profile"];
 
     var state = {
       dockIdx: 0,
       inThread: false,
-      alwaysOffline: false,
+      inVayuPrefs: false,
+      stayOffline: false,
       readWithoutTick: false,
       isDeleted: false,
       isDecoy: false,
@@ -280,7 +447,6 @@
     var phoneViews = document.querySelectorAll(".phone-view[data-view]");
     var chatRows = document.querySelectorAll(".chat-row[data-open-chat]");
     var reactPills = document.querySelectorAll(".react-pill[data-react]");
-    var onlineDots = document.querySelectorAll(".online-dot");
     var presenceLabels = document.querySelectorAll("[data-presence='online']");
     var decoyTimer = null;
 
@@ -328,6 +494,12 @@
         els.subviewThread.classList.toggle("is-active", state.inThread);
         els.subviewThread.setAttribute("aria-hidden", state.inThread ? "false" : "true");
       }
+      if (els.subviewSettingsHome && els.subviewVayuPrefs) {
+        els.subviewSettingsHome.classList.toggle("is-active", !state.inVayuPrefs);
+        els.subviewSettingsHome.setAttribute("aria-hidden", state.inVayuPrefs ? "true" : "false");
+        els.subviewVayuPrefs.classList.toggle("is-active", state.inVayuPrefs);
+        els.subviewVayuPrefs.setAttribute("aria-hidden", state.inVayuPrefs ? "false" : "true");
+      }
       if (els.phoneDock) {
         els.phoneDock.classList.toggle("is-flat", !state.floatingNav);
       }
@@ -335,22 +507,19 @@
 
     function applyStealth() {
       var modeLabel = "Normal";
-      var statusText = "Online \u00B7 Normal";
+      var statusText = "last seen recently";
       var tickCls = "p-ticks";
-      if (state.alwaysOffline) {
+      if (state.stayOffline) {
         modeLabel = "Offline";
-        statusText = "Always Offline";
+        statusText = "goes offline after send";
         tickCls = "p-ticks mode-ghost";
       } else if (state.readWithoutTick) {
         modeLabel = "No Tick";
-        statusText = "Read without tick";
+        statusText = "read without tick";
         tickCls = "p-ticks mode-reply";
       }
       if (els.phoneTicks) {
         els.phoneTicks.className = tickCls;
-      }
-      if (els.phoneModePill) {
-        els.phoneModePill.textContent = modeLabel;
       }
       if (els.phoneSub) {
         els.phoneSub.textContent = statusText;
@@ -359,20 +528,16 @@
         els.stealthBtnLabel.textContent = "Mode: " + modeLabel;
       }
       if (els.inboxStealthChip) {
-        els.inboxStealthChip.hidden = !state.alwaysOffline && !state.readWithoutTick;
-        els.inboxStealthChip.textContent = state.alwaysOffline ? "Always Offline" : "No Tick";
+        els.inboxStealthChip.hidden = !state.stayOffline && !state.readWithoutTick;
+        els.inboxStealthChip.textContent = state.stayOffline ? "Offline" : "No Tick";
       }
-      if (els.contactsStealthChip) {
-        els.contactsStealthChip.hidden = !state.alwaysOffline;
+      if (els.profileStatusTxt) {
+        els.profileStatusTxt.textContent = state.stayOffline ? "last seen recently" : "online";
       }
-      var i;
-      for (i = 0; i < onlineDots.length; i++) {
-        onlineDots[i].classList.toggle("is-offline", state.alwaysOffline);
+      for (var i = 0; i < presenceLabels.length; i++) {
+        presenceLabels[i].textContent = state.stayOffline ? "last seen recently" : (i === 1 ? "online" : "last seen at 2:39 PM");
       }
-      for (i = 0; i < presenceLabels.length; i++) {
-        presenceLabels[i].textContent = state.alwaysOffline ? "hidden (Always Offline)" : "online";
-      }
-      setSwitch(els.swAlwaysOffline, state.alwaysOffline);
+      setSwitch(els.swStayOffline, state.stayOffline);
       setSwitch(els.swReadNoTick, state.readWithoutTick);
     }
 
@@ -392,6 +557,9 @@
     function applyCustomEmojis() {
       if (els.phoneReactions) {
         els.phoneReactions.classList.toggle("is-plain", !state.customEmojis);
+      }
+      if (els.inlineCustomBadge) {
+        els.inlineCustomBadge.classList.toggle("is-plain", !state.customEmojis);
       }
       if (els.reactTag) {
         els.reactTag.textContent = state.customEmojis ? "Custom" : "Standard";
@@ -424,21 +592,15 @@
       }
     }
 
-    function openChatView(name, initials) {
+    function openChatView(name, initials, cls) {
       if (els.phoneName && name) { els.phoneName.textContent = name; }
-      if (els.phoneAvatar && initials) { els.phoneAvatar.textContent = initials; }
+      if (els.phoneAvatar && initials) {
+        els.phoneAvatar.textContent = initials;
+        els.phoneAvatar.className = "sq-avatar-sm " + (cls || "av-steel");
+      }
       state.dockIdx = 0;
       state.inThread = true;
       applyViews();
-    }
-
-    function goInboxView(animateVeil) {
-      state.dockIdx = 0;
-      state.inThread = false;
-      applyViews();
-      if (animateVeil) {
-        applyDecoy(true);
-      }
     }
 
     var j;
@@ -457,6 +619,8 @@
         var nextIdx = Number(this.getAttribute("data-dock-idx")) || 0;
         if (nextIdx === 0 && state.dockIdx === 0 && state.inThread) {
           state.inThread = false;
+        } else if (nextIdx === 2 && state.dockIdx === 2 && state.inVayuPrefs) {
+          state.inVayuPrefs = false;
         } else {
           state.dockIdx = nextIdx;
         }
@@ -466,7 +630,11 @@
     }
     for (j = 0; j < chatRows.length; j++) {
       chatRows[j].addEventListener("click", function () {
-        openChatView(this.getAttribute("data-open-chat"), this.getAttribute("data-open-initials"));
+        openChatView(
+          this.getAttribute("data-open-chat"),
+          this.getAttribute("data-open-initials"),
+          this.getAttribute("data-open-cls")
+        );
       });
     }
     for (j = 0; j < reactPills.length; j++) {
@@ -486,17 +654,37 @@
         applyViews();
       });
     }
+    if (els.btnOpenVayuPrefs) {
+      els.btnOpenVayuPrefs.addEventListener("click", function () {
+        state.inVayuPrefs = true;
+        applyViews();
+      });
+    }
+    if (els.btnPrefsBack) {
+      els.btnPrefsBack.addEventListener("click", function () {
+        state.inVayuPrefs = false;
+        applyViews();
+      });
+    }
+    if (els.btnProfileToSettings) {
+      els.btnProfileToSettings.addEventListener("click", function () {
+        state.dockIdx = 2;
+        state.inVayuPrefs = false;
+        setActiveHotspot("dock");
+        applyViews();
+      });
+    }
 
     if (els.btnCycleStealth) {
       els.btnCycleStealth.addEventListener("click", function () {
-        if (!state.alwaysOffline && !state.readWithoutTick) {
+        if (!state.stayOffline && !state.readWithoutTick) {
           state.readWithoutTick = true;
-          state.alwaysOffline = false;
-        } else if (state.readWithoutTick && !state.alwaysOffline) {
-          state.alwaysOffline = true;
+          state.stayOffline = false;
+        } else if (state.readWithoutTick && !state.stayOffline) {
+          state.stayOffline = true;
           state.readWithoutTick = true;
         } else {
-          state.alwaysOffline = false;
+          state.stayOffline = false;
           state.readWithoutTick = false;
         }
         setActiveHotspot("stealth");
@@ -506,7 +694,6 @@
         applyViews();
       });
     }
-
     if (els.btnToggleDelete) {
       els.btnToggleDelete.addEventListener("click", function () {
         state.isDeleted = !state.isDeleted;
@@ -517,15 +704,16 @@
         applyViews();
       });
     }
-
     if (els.btnToggleDecoy) {
       els.btnToggleDecoy.addEventListener("click", function () {
         state.isDecoy = !state.isDecoy;
         setActiveHotspot("lock");
-        goInboxView(true);
+        state.dockIdx = 0;
+        state.inThread = false;
+        applyViews();
+        applyDecoy(true);
       });
     }
-
     if (els.btnCycleDock) {
       els.btnCycleDock.addEventListener("click", function () {
         state.dockIdx = (state.dockIdx + 1) % dockNames.length;
@@ -537,9 +725,9 @@
       });
     }
 
-    if (els.swAlwaysOffline) {
-      els.swAlwaysOffline.addEventListener("click", function () {
-        state.alwaysOffline = !state.alwaysOffline;
+    if (els.swStayOffline) {
+      els.swStayOffline.addEventListener("click", function () {
+        state.stayOffline = !state.stayOffline;
         setActiveHotspot("stealth");
         applyStealth();
       });
@@ -717,6 +905,7 @@
       });
   }
 
+  initCursorGalaxy();
   initSkyCanvas();
   initScrollChrome();
   initMenu();
