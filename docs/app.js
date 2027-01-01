@@ -47,6 +47,7 @@
     channelVerPreview: document.getElementById("channel-ver-preview"),
     prefVersionLabel: document.getElementById("pref-version-label"),
     phoneDock: document.getElementById("phone-dock"),
+    phoneDockFade: document.getElementById("phone-dock-fade"),
     dockIndicator: document.getElementById("dock-indicator"),
     btnCycleStealth: document.getElementById("btn-cycle-stealth"),
     stealthBtnLabel: document.getElementById("stealth-btn-label"),
@@ -502,8 +503,12 @@
         els.subviewVayuPrefs.setAttribute("aria-hidden", state.inVayuPrefs ? "false" : "true");
       }
       if (els.phoneDock) {
+        var hideDock = state.dockIdx === 0 && state.inThread;
         els.phoneDock.classList.toggle("is-flat", !state.floatingNav);
-        els.phoneDock.classList.toggle("is-hidden", state.dockIdx === 0 && state.inThread);
+        els.phoneDock.classList.toggle("is-hidden", hideDock);
+        if (els.phoneDockFade) {
+          els.phoneDockFade.classList.toggle("is-hidden", hideDock || !state.floatingNav);
+        }
       }
     }
 

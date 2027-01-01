@@ -768,8 +768,8 @@ button {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 22px;
-  height: 132px;
+  width: 12px;
+  height: 112px;
 }
 
 .vertex-notch-left {
@@ -839,7 +839,7 @@ button {
   position: relative;
   background: #000000;
   border-radius: 29px;
-  height: 540px;
+  height: 568px;
   padding: 0 0 8px;
   display: flex;
   flex-direction: column;
@@ -952,7 +952,7 @@ button {
 #subview-vayu-prefs,
 #view-contacts,
 #view-profile {
-  padding-bottom: 72px;
+  padding-bottom: 84px;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -966,8 +966,8 @@ button {
   padding-bottom: 10px;
 }
 
-#subview-inbox,
-#subview-settings-home {
+#subview-inbox:not(.is-active),
+#subview-settings-home:not(.is-active) {
   transform: translateX(-18px);
 }
 
@@ -1051,8 +1051,8 @@ button {
 .chat-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-bottom: 84px;
+  gap: 1px;
+  padding-bottom: 112px;
 }
 
 .chat-list[hidden] {
@@ -1064,7 +1064,7 @@ button {
   width: 100%;
   background: transparent;
   border: 0;
-  padding: 7px 3px;
+  padding: 5.5px 3px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1084,10 +1084,10 @@ button {
 
 .sq-avatar {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  font-size: 11.5px;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  font-size: 11px;
   font-weight: 700;
   color: #ffffff;
   display: inline-flex;
@@ -1247,19 +1247,19 @@ button {
 
 .vayu-fab-stack {
   position: absolute;
-  right: 12px;
+  right: 10px;
   bottom: 58px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   z-index: 4;
 }
 
 .v-fab-mini {
-  width: 32px;
-  height: 32px;
-  border-radius: 11px;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
   background: #141417;
   border: 1px solid rgba(255, 255, 255, 0.08);
   color: #f5f5f7;
@@ -1269,9 +1269,9 @@ button {
 }
 
 .v-fab-main {
-  width: 42px;
-  height: 42px;
-  border-radius: 16px;
+  width: 40px;
+  height: 40px;
+  border-radius: 15px;
   background: #ffffff;
   color: #000000;
   display: inline-flex;
@@ -1282,7 +1282,7 @@ button {
 
 .v-fab-single {
   position: absolute;
-  right: 12px;
+  right: 10px;
   bottom: 58px;
 }
 
@@ -1620,11 +1620,16 @@ button {
 }
 
 .v-group-card {
+  width: 100%;
   border-radius: 20px;
   background: #101012;
   border: 1px solid rgba(255, 255, 255, 0.06);
   overflow: hidden;
   flex-shrink: 0;
+}
+
+.v-settings-list {
+  margin-bottom: 10px;
 }
 
 .v-list-item,
@@ -1876,6 +1881,22 @@ button {
   color: #71717a;
 }
 
+.phone-dock-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 70px;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(to top, #000000 44%, rgba(0, 0, 0, 0.85) 68%, rgba(0, 0, 0, 0) 100%);
+  transition: opacity 200ms ease;
+}
+
+.phone-dock-fade.is-hidden {
+  opacity: 0;
+}
+
 .phone-dock {
   position: absolute;
   left: 16px;
@@ -2091,21 +2112,31 @@ button {
   .pin {
     display: inline-flex;
   }
-  .pin-1 { top: 136px; left: -26px; }
-  .pin-2 { top: 248px; right: -26px; }
-  .pin-3 { bottom: 152px; left: -26px; }
-  .pin-4 { bottom: 40px; right: -26px; }
+  .pin-1 { top: 132px; left: -36px; }
+  .pin-2 { top: 132px; right: -36px; }
+  .pin-3 { bottom: 132px; left: -36px; }
+  .pin-4 { bottom: 132px; right: -36px; }
 
   .hotspot-card {
-    display: block;
+    display: flex;
+    flex-direction: column;
     position: absolute;
-    width: 268px;
+    width: 288px;
+    min-height: 162px;
     z-index: 4;
   }
-  .hs-card-1 { top: 108px; left: 52px; }
-  .hs-card-2 { top: 170px; right: 52px; }
-  .hs-card-3 { bottom: 112px; left: 52px; }
-  .hs-card-4 { bottom: 68px; right: 52px; }
+  .hotspot-card .hs-toggle {
+    margin-top: auto;
+    align-self: flex-start;
+  }
+  .hotspot-card .hs-title {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .hs-card-1 { top: 96px; left: 48px; }
+  .hs-card-2 { top: 96px; right: 48px; }
+  .hs-card-3 { bottom: 96px; left: 48px; }
+  .hs-card-4 { bottom: 96px; right: 48px; }
 }
 
 .mobile-hs-tabs {
