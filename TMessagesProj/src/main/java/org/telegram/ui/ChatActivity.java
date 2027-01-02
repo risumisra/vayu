@@ -36792,7 +36792,7 @@ public class ChatActivity extends BaseFragment implements
             case 9914: {
                 final MessageObject targetMsg = selectedObject;
                 if (getParentActivity() != null && targetMsg != null) {
-                    Toast.makeText(getParentActivity(), "Transcribing locally...", Toast.LENGTH_SHORT).show();
+                    android.widget.Toast.makeText(getParentActivity(), "Transcribing locally...", android.widget.Toast.LENGTH_SHORT).show();
                     com.barbarik.vayu.transcribe.VayuLocalTranscriber.transcribe(getParentActivity(), targetMsg, new com.barbarik.vayu.transcribe.VayuLocalTranscriber.Callback() {
                         @Override
                         public void onResult(String text) {
@@ -36808,7 +36808,7 @@ public class ChatActivity extends BaseFragment implements
                         @Override
                         public void onError(String message) {
                             if (getParentActivity() != null) {
-                                Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                                android.widget.Toast.makeText(getParentActivity(), message, android.widget.Toast.LENGTH_LONG).show();
                             }
                         }
                     });
