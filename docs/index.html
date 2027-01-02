@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VAYU: Telegram for Android</title>
+  <meta name="description" content="Vayu is a fast, open-source Telegram client for Android crafted for privacy, speed, and quiet control.">
+  <meta name="theme-color" content="#12171D">
+  <meta property="og:site_name" content="Vayu">
+  <meta property="og:title" content="VAYU: Telegram for Android">
+  <meta property="og:description" content="Private chat lock with decoy inbox, stealth read receipts, custom emojis and reactions, and local message history. Open source and lightweight.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://vayu.barbarik.dev/">
+  <meta property="og:image" content="https://vayu.barbarik.dev/og-preview.jpg?v=2">
+  <meta property="og:image:secure_url" content="https://vayu.barbarik.dev/og-preview.jpg?v=2">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="VAYU: Telegram for Android">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VAYU: Telegram for Android">
+  <meta name="twitter:description" content="A fast, open-source Telegram client built for speed, privacy, and control.">
+  <meta name="twitter:image" content="https://vayu.barbarik.dev/og-preview.jpg?v=2">
+  <meta name="twitter:image:alt" content="VAYU: Telegram for Android">
+  <link rel="image_src" href="https://vayu.barbarik.dev/og-preview.jpg?v=2">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='8' fill='%2312171D' stroke='%2333404C'/%3E%3Cpath d='M8.5 9.5L16 22.5L23.5 9.5' stroke='%23DCE4DE' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none'%3E%3Crect width='180' height='180' rx='40' fill='%2312171D'/%3E%3Ccircle cx='90' cy='90' r='58' stroke='%23DCE4DE' stroke-opacity='0.18' stroke-width='3'/%3E%3Cpath d='M50 58L90 128L130 58' stroke='%23DCE4DE' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="cursor-canvas" aria-hidden="true"></canvas>
+
+  <div class="scroll-rail" aria-hidden="true">
+    <div class="scroll-rail-fill" id="scroll-rail-fill"></div>
+  </div>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a id="nav-download-btn" class="cta-pill cta-nav magnetic" href="https://github.com/risumisra/vayu/releases/latest" target="_blank" rel="noopener noreferrer">
+          <span>DOWNLOAD APK</span>
+          <svg class="arrow-glide" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+            <polyline points="13 6 19 12 13 18"/>
+          </svg>
+        </a>
+        <div class="social-icons">
+          <a class="icon-link" href="https://github.com/risumisra/vayu" target="_blank" rel="noopener noreferrer" aria-label="Vayu on GitHub">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/>
+              <path d="M9 18c-4.51 2-5-2-7-2"/>
+            </svg>
+          </a>
+          <a class="icon-link" href="https://t.me/vayugramofficial" target="_blank" rel="noopener noreferrer" aria-label="Vayu Telegram Channel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 2L11 13"/>
+              <path d="M22 2l-7 20-4-9-9-4 20-7z"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+
+      <a href="#top" class="crest-link" aria-label="Vayu home">
+        <svg class="crest-svg" width="38" height="30" viewBox="0 0 44 34" fill="none" aria-hidden="true">
+          <ellipse cx="22" cy="17" rx="19" ry="11" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.1"/>
+          <ellipse cx="22" cy="17" rx="12" ry="15" stroke="currentColor" stroke-opacity="0.2" stroke-width="1.1" transform="rotate(-24 22 17)"/>
+          <path d="M13 10.5L22 24.5L31 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+
+      <div class="topbar-right">
+        <span class="nav-version mono" id="nav-version">v03.02.48</span>
+        <button type="button" class="menu-trigger" id="menu-open-btn" aria-expanded="false" aria-controls="menu-overlay">
+          <span>MENU</span>
+          <span class="menu-bars" aria-hidden="true"><i></i><i></i></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="menu-overlay" id="menu-overlay" aria-hidden="true">
+    <div class="menu-overlay-inner">
+      <div class="menu-top">
+        <span class="mono menu-kicker">NAVIGATION</span>
+        <button type="button" class="menu-close" id="menu-close-btn" aria-label="Close menu">
+          <span>CLOSE</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="6" y1="6" x2="18" y2="18"/>
+            <line x1="18" y1="6" x2="6" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <nav class="menu-links" aria-label="Overlay menu">
+        <a href="#features" data-menu-link><span class="mono">01</span><span>Features</span></a>
+        <a href="#preview" data-menu-link><span class="mono">02</span><span>Preview</span></a>
+        <a href="#install" data-menu-link><span class="mono">03</span><span>Install</span></a>
+        <a href="#verify" data-menu-link><span class="mono">04</span><span>Verify SHA-256</span></a>
+        <a href="https://github.com/risumisra/vayu" target="_blank" rel="noopener noreferrer" data-menu-link><span class="mono">05</span><span>GitHub</span></a>
+        <a href="https://t.me/vayugramofficial" target="_blank" rel="noopener noreferrer" data-menu-link><span class="mono">06</span><span>Channel</span></a>
+      </nav>
+      <div class="menu-foot mono">
+        <span id="menu-version">v03.02.48</span>
+        <span>GPL-3.0</span>
+      </div>
+    </div>
+  </div>
+
+  <main id="top">
+    <section class="hero" aria-label="Vayu introduction">
+      <canvas id="sky-canvas" aria-hidden="true"></canvas>
+      <div class="hero-horizon" aria-hidden="true"></div>
+      <div class="hero-grain" aria-hidden="true"></div>
+
+      <div class="hero-stage">
+        <div class="hero-spacer" aria-hidden="true"></div>
+
+        <div class="wordmark-block">
+          <div class="mask-line">
+            <h1 class="wordmark-h1 reveal-mask" aria-label="VAYU">
+              <svg class="wordmark-svg" viewBox="0 0 880 180" fill="none" role="img" aria-label="VAYU">
+                <path d="M22 18H74L118 128L162 18H212L144 162H92L22 18Z" fill="#DCE4DE"/>
+                <path d="M308 18H364L434 162H380L366 130H304L290 162H238L308 18ZM351 94L335 55L319 94H351Z" fill="#DCE4DE"/>
+                <path d="M448 18H504L546 92L588 18H644L572 130V162H520V130L448 18Z" fill="#DCE4DE"/>
+                <path d="M684 18H734V98C734 118 746 128 766 128C786 128 798 118 798 98V18H848V98C848 142 818 166 766 166C714 166 684 142 684 98V18Z" fill="#DCE4DE"/>
+                <path d="M126 122L184 18H198L134 134Z" fill="#12171D" fill-opacity="0.28"/>
+                <path d="M734 72L848 56V64L734 80Z" fill="#12171D" fill-opacity="0.2"/>
+              </svg>
+            </h1>
+          </div>
+          <p class="wordmark-sub reveal-sub">TELEGRAM FOR ANDROID</p>
+        </div>
+
+        <div class="hero-bottom">
+          <div class="release-glass">
+            <div class="amoled-swatch" aria-hidden="true">
+              <span class="swatch-bar"></span>
+              <span class="swatch-bubble-in"></span>
+              <span class="swatch-bubble-out"></span>
+              <span class="swatch-dock"></span>
+            </div>
+            <div class="release-info">
+              <div class="release-title" id="hero-release-title">Vayu 03.02.48 is live</div>
+              <div class="release-meta mono" id="hero-release-meta">77.8 MB &middot; arm64-v8a &middot; Android 7.0+</div>
+              <a href="#verify" class="inline-arrow-link">
+                <span>Verify SHA-256</span>
+                <svg class="arrow-glide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                  <polyline points="13 6 19 12 13 18"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="editorial-cols">
+            <p>Vayu is a fast, open-source Telegram client built for privacy and everyday calm. It installs safely alongside your existing app without touching your data.</p>
+            <div class="editorial-col-end">
+              <p>Go offline right after sending, read messages without ticks, lock specific chats behind a decoy inbox, and use custom emojis and reactions without Premium.</p>
+              <a href="#preview" class="inline-arrow-link light">
+                <span>Explore Vayu</span>
+                <svg class="arrow-glide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                  <polyline points="13 6 19 12 13 18"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="preview" class="showcase-section">
+      <div class="container">
+        <div class="split-header reveal">
+          <h2 class="editorial-h2">BUILT FOR<br>QUIET CONTROL.</h2>
+          <p class="editorial-lead">Strips back the noise of stock messaging while keeping every privacy control, history archive, and customization option right on your device.</p>
+        </div>
+
+        <div class="vertex-frame-wrap reveal">
+          <div class="vertex-notch vertex-notch-top" aria-hidden="true">
+            <span class="mono">VAYU &middot; LIVE PREVIEW</span>
+          </div>
+          <div class="vertex-notch vertex-notch-left" aria-hidden="true"></div>
+          <div class="vertex-notch vertex-notch-right" aria-hidden="true"></div>
+
+          <div class="vertex-stage">
+            <div class="stage-glow" aria-hidden="true"></div>
+
+            <div class="hotspot-card hs-card-1 is-active" data-hotspot="stealth">
+              <div class="hs-head">
+                <span class="mono hs-index">01</span>
+                <span class="hs-title">Stay Offline &amp; Read Without Ticks</span>
+              </div>
+              <p class="hs-desc">Read messages without sending read receipts, and go offline right after sending.</p>
+              <button type="button" class="hs-toggle" id="btn-cycle-stealth">
+                <span id="stealth-btn-label">Mode: Normal</span>
+              </button>
+            </div>
+
+            <div class="hotspot-card hs-card-2" data-hotspot="history">
+              <div class="hs-head">
+                <span class="mono hs-index">02</span>
+                <span class="hs-title">Saved Deleted &amp; Edited</span>
+              </div>
+              <p class="hs-desc">Keep original text of deleted or edited messages archived locally on your device.</p>
+              <button type="button" class="hs-toggle" id="btn-toggle-delete">
+                <span id="delete-btn-label">Simulate Delete</span>
+              </button>
+            </div>
+
+            <div class="hotspot-card hs-card-3" data-hotspot="lock">
+              <div class="hs-head">
+                <span class="mono hs-index">03</span>
+                <span class="hs-title">Lock Specific Chats &amp; Decoy</span>
+              </div>
+              <p class="hs-desc">Lock individual chats with PIN or biometrics, or open a harmless Decoy inbox on demand.</p>
+              <button type="button" class="hs-toggle" id="btn-toggle-decoy">
+                <span id="decoy-btn-label">Switch to Decoy</span>
+              </button>
+            </div>
+
+            <div class="hotspot-card hs-card-4" data-hotspot="dock">
+              <div class="hs-head">
+                <span class="mono hs-index">04</span>
+                <span class="hs-title">Floating Navigation Bar</span>
+              </div>
+              <p class="hs-desc">Slide between Chats, Contacts, Settings, and Profile with Vayu's minimal pill dock.</p>
+              <button type="button" class="hs-toggle" id="btn-cycle-dock">
+                <span id="dock-btn-label">Tab: Chats</span>
+              </button>
+            </div>
+
+            <div class="phone-wrap">
+              <button type="button" class="pin pin-1 is-active" data-pin="stealth" aria-label="Stay Offline hotspot"><span></span></button>
+              <button type="button" class="pin pin-2" data-pin="history" aria-label="Saved Deleted Messages hotspot"><span></span></button>
+              <button type="button" class="pin pin-3" data-pin="lock" aria-label="Lock Chats and Decoy hotspot"><span></span></button>
+              <button type="button" class="pin pin-4" data-pin="dock" aria-label="Floating Navigation Bar hotspot"><span></span></button>
+
+              <div class="phone-shell">
+                <div class="phone-screen" id="phone-screen">
+                  <div class="android-statusbar mono">
+                    <span class="sb-time">2:49</span>
+                    <span class="punch-hole" aria-hidden="true"></span>
+                    <span class="sb-right" aria-hidden="true">
+                      <svg width="11" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+                      <span class="sb-net">5G</span>
+                      <svg width="16" height="10" viewBox="0 0 22 12" fill="none"><rect x="1" y="1.5" width="17" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3.5" width="11.5" height="5" rx="1" fill="currentColor"/><path d="M19.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    </span>
+                  </div>
+
+                  <div class="phone-views" id="phone-views">
+                    <div class="phone-view is-active" data-view="chats" id="view-chats">
+                      <div class="chats-subview is-active" id="subview-inbox">
+                        <div class="vayu-chats-top">
+                          <span class="v-menu-ico" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                          </span>
+                          <span class="v-chats-title">Vayu</span>
+                          <span class="v-top-status mono" id="inbox-stealth-chip" hidden>Offline</span>
+                        </div>
+
+                        <div class="v-search-bar">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+                          <span>Search Chats</span>
+                        </div>
+
+                        <div class="inbox-wrap">
+                          <div class="chat-list" id="real-chat-list">
+                            <button type="button" class="chat-row" data-open-chat="Vayu" data-open-initials="V" data-open-cls="av-plane">
+                              <span class="sq-avatar av-plane" aria-hidden="true">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M21.4 3.6L2.8 10.9c-.8.3-.8 1.5.1 1.7l4.6 1.5 1.8 5.4c.2.7 1.1.9 1.6.4l2.7-2.6 4.7 3.5c.6.4 1.5.1 1.7-.7l3-15.2c.2-.9-.7-1.6-1.6-1.3z"/></svg>
+                              </span>
+                              <span class="c-body">
+                                <span class="c-top">
+                                  <span class="c-name">Vayu<svg class="c-mute" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></span>
+                                  <span class="c-right"><svg class="c-dbl" width="13" height="9" viewBox="0 0 18 12" fill="none" stroke="#E4E4E7" stroke-width="1.9" stroke-linecap="round"><path d="M1 6.5l3.2 3.2L10.5 2"/><path d="M6.5 6.5l3.2 3.2L16.5 2"/></svg><span class="c-pin-pill mono">Dec 30</span></span>
+                                </span>
+                                <span class="c-bot"><span class="c-prev">Vayu <span id="channel-ver-preview">03.02.48</span> is out now</span></span>
+                              </span>
+                            </button>
+
+                            <button type="button" class="chat-row" data-open-chat="Design Club" data-open-initials="DC" data-open-cls="av-slate">
+                              <span class="sq-avatar av-slate">DC</span>
+                              <span class="c-body">
+                                <span class="c-top">
+                                  <span class="c-name">Design Club<svg class="c-lock" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-label="Locked chat"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+                                  <span class="c-time mono">2:48:47 PM</span>
+                                </span>
+                                <span class="c-bot">
+                                  <span class="c-prev"><span class="sender-chip">A</span>Alex: just pushed the icons</span>
+                                  <span class="c-badge mono">1</span>
+                                </span>
+                              </span>
+                            </button>
+
+                            <button type="button" class="chat-row" data-open-chat="Weekend Plans" data-open-initials="WP" data-open-cls="av-pine">
+                              <span class="sq-avatar av-pine">WP</span>
+                              <span class="c-body">
+                                <span class="c-top">
+                                  <span class="c-name">Weekend Plans</span>
+                                  <span class="c-time mono">2:45:12 PM</span>
+                                </span>
+                                <span class="c-bot">
+                                  <span class="c-prev">Maya: are we still on for 7?</span>
+                                  <span class="c-badge mono">2</span>
+                                </span>
+                              </span>
+                            </button>
+
+                            <button type="button" class="chat-row" data-open-chat="Liam" data-open-initials="L" data-open-cls="av-steel">
+                              <span class="sq-avatar av-steel">L</span>
+                              <span class="c-body">
+                                <span class="c-top">
+                                  <span class="c-name">Liam</span>
+                                  <span class="c-right"><svg class="c-dbl" width="11" height="9" viewBox="0 0 14 12" fill="none" stroke="#8E8E93" stroke-width="1.9" stroke-linecap="round"><path d="M1 6.5l3.2 3.2L10.5 2"/></svg><span class="c-time mono">2:39:23 PM</span></span>
+                                </span>
+                                <span class="c-bot"><span class="c-prev">Sounds good, see you then</span></span>
+                              </span>
+                            </button>
+
+                            <button type="button" class="chat-row" data-open-chat="Study Group" data-open-initials="SG" data-open-cls="av-char">
+                              <span class="sq-avatar av-char">SG</span>
+                              <span class="c-body">
+                                <span class="c-top">
+                                  <span class="c-name">Study Group<svg class="c-lock" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-label="Locked chat"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+                                  <span class="c-right"><svg class="c-dbl" width="13" height="9" viewBox="0 0 18 12" fill="none" stroke="#E4E4E7" stroke-width="1.9" stroke-linecap="round"><path d="M1 6.5l3.2 3.2L10.5 2"/><path d="M6.5 6.5l3.2 3.2L16.5 2"/></svg><span class="c-time mono">2:36:03 PM</span></span>
+                                </span>
+                                <span class="c-bot"><span class="c-prev"><span class="c-you">You:</span> Uploaded the notes</span></span>
+                              </span>
+                            </button>
+
+                            <button type="button" class="chat-row" data-open-chat="Noah" data-open-initials="N" data-open-cls="av-ocean">
+                              <span class="sq-avatar av-ocean">N</span>
+                              <span class="c-body">
+                                <span class="c-top">
+                                  <span class="c-name">Noah</span>
+                                  <span class="c-time mono">2:18:07 PM</span>
+                                </span>
+                                <span class="c-bot"><span class="c-prev">On my way</span></span>
+                              </span>
+                            </button>
+                          </div>
+
+                          <div class="chat-list decoy-list" id="decoy-chat-list" hidden>
+                            <div class="decoy-banner mono">
+                              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                              <span>Decoy Inbox</span>
+                            </div>
+                            <div class="chat-row is-static">
+                              <span class="sq-avatar av-char">GR</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Grocery List</span><span class="c-time mono">8:20:14 AM</span></span>
+                                <span class="c-bot"><span class="c-prev">Coffee beans and oat milk</span></span>
+                              </span>
+                            </div>
+                            <div class="chat-row is-static">
+                              <span class="sq-avatar av-char">TA</span>
+                              <span class="c-body">
+                                <span class="c-top"><span class="c-name">Transit Alerts</span><span class="c-time mono">Yesterday</span></span>
+                                <span class="c-bot"><span class="c-prev">Line 2 running on schedule</span></span>
+                              </span>
+                            </div>
+                          </div>
+
+                          <div class="lock-veil" id="phone-lock-veil" aria-hidden="true"></div>
+                        </div>
+
+                        <div class="vayu-fab-stack" aria-hidden="true">
+                          <span class="v-fab-mini">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                          </span>
+                          <span class="v-fab-main">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/></svg>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="chats-subview" id="subview-thread" aria-hidden="true">
+                        <div class="v-thread-topbar">
+                          <button type="button" class="v-round-btn" id="btn-chat-back" aria-label="Back to chats">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                          </button>
+                          <div class="v-thread-pill">
+                            <div class="sq-avatar-sm av-steel" id="phone-avatar">L</div>
+                            <div class="p-head-meta">
+                              <div class="p-name" id="phone-name">Liam</div>
+                              <div class="p-sub" id="phone-sub">last seen at 12:31:50 PM</div>
+                            </div>
+                          </div>
+                          <span class="v-round-btn" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                          </span>
+                        </div>
+
+                        <div class="phone-thread" id="phone-thread">
+                          <div class="p-date mono">Yesterday</div>
+
+                          <div class="p-bubble p-out">
+                            <span class="p-txt">Are we still testing the build? <span class="p-inline-meta mono">8:11:14 PM <svg class="p-tick-inline" width="11" height="8" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M1 6.5l3.2 3.2L10.5 2"/></svg></span></span>
+                          </div>
+
+                          <div class="p-msg-group">
+                            <div class="p-bubble p-in" id="phone-target-bubble">
+                              <span class="p-txt" id="phone-target-text">Meet at Gate 4 instead of main hall. <span class="p-inline-meta mono">8:15:31 PM</span></span>
+                              <div class="p-saved-row" id="phone-saved-tag" hidden>
+                                <span class="mono">Deleted &middot; Saved locally</span>
+                              </div>
+                            </div>
+                            <div class="p-reactions" id="phone-reactions">
+                              <button type="button" class="react-pill is-active" data-react="crown" aria-label="Custom crown reaction">
+                                <svg class="custom-emj" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 2.2 3.2-.6 1.2 3 3 1.2-.6 3.2L23 12l-2.2 2.4.6 3.2-3 1.2-1.2 3-3.2-.6L12 23l-2.4-2.2-3.2.6-1.2-3-3-1.2.6-3.2L1 12l2.2-2.4-.6-3.2 3-1.2 1.2-3 3.2.6z"/><path d="M7.5 14.5l1.2-5 3.3 2.5 3.3-2.5 1.2 5z" fill="#000000"/></svg>
+                                <span class="mono react-count">2</span>
+                              </button>
+                              <button type="button" class="react-pill" data-react="spark" aria-label="Custom spark reaction">
+                                <svg class="custom-emj" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z"/></svg>
+                                <span class="mono react-count">1</span>
+                              </button>
+                              <span class="react-tag mono" id="react-tag">Custom</span>
+                            </div>
+                          </div>
+
+                          <div class="p-date mono">Today</div>
+
+                          <div class="p-bubble p-out p-out-emoji">
+                            <span class="p-txt">hellooww <svg class="inline-badge-emj" id="inline-custom-badge" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 2.2 3.2-.6 1.2 3 3 1.2-.6 3.2L23 12l-2.2 2.4.6 3.2-3 1.2-1.2 3-3.2-.6L12 23l-2.4-2.2-3.2.6-1.2-3-3-1.2.6-3.2L1 12l2.2-2.4-.6-3.2 3-1.2 1.2-3 3.2.6z" fill="#FFFFFF"/><path d="M7.5 14.5l1.2-5 3.3 2.5 3.3-2.5 1.2 5z" fill="#000000"/></svg> <span class="p-inline-meta mono">10:37:33 PM <span class="p-ticks" id="phone-ticks" aria-label="Read indicator"><svg width="13" height="9" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6.5l3.2 3.2L10.5 2"/><path class="p-tick-2" d="M6.5 6.5l3.2 3.2L16.5 2"/></svg></span></span></span>
+                          </div>
+
+                          <div class="p-bubble p-in p-in-short">
+                            <span class="p-txt">on my way <span class="p-inline-meta mono">10:38:11 PM</span></span>
+                          </div>
+                        </div>
+
+                        <div class="v-composer-row" aria-hidden="true">
+                          <div class="v-composer-pill">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="9.5" cy="10" r="1" fill="#8E8E93"/><circle cx="14.5" cy="10" r="1" fill="#8E8E93"/><path d="M8.5 14.2c1 1.3 2.2 1.8 3.5 1.8s2.5-.5 3.5-1.8"/></svg>
+                            <span class="comp-input">Message</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                          </div>
+                          <span class="v-mic-fab">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="18" x2="12" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="phone-view" data-view="contacts" id="view-contacts" aria-hidden="true">
+                      <div class="v-contacts-top">
+                        <span class="v-spacer-l" aria-hidden="true"></span>
+                        <span class="v-chats-title">Contacts</span>
+                        <span class="v-pill-actions" aria-hidden="true">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="3" y1="6" x2="13" y2="6"/><line x1="3" y1="12" x2="10" y2="12"/><line x1="3" y1="18" x2="8" y2="18"/><path d="M16 18l3-11 3 11"/><line x1="17" y1="15" x2="21" y2="15"/></svg>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
+                        </span>
+                      </div>
+
+                      <div class="v-group-card">
+                        <div class="v-list-item is-div">
+                          <span class="v-ico-badge" aria-hidden="true">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="10" cy="8" r="4"/><path d="M2 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/><line x1="20" y1="8" x2="20" y2="14" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/><line x1="17" y1="11" x2="23" y2="11" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/></svg>
+                          </span>
+                          <span class="v-item-txt">Invite Friends</span>
+                        </div>
+                        <div class="v-list-item">
+                          <span class="v-ico-badge" aria-hidden="true">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                          </span>
+                          <span class="v-item-txt">Recent calls</span>
+                        </div>
+                      </div>
+
+                      <div class="v-section-label">Sorted by last seen time</div>
+                      <div class="v-group-card">
+                        <div class="v-contact-row is-div">
+                          <span class="sq-avatar av-steel">L</span>
+                          <span class="c-body"><span class="c-name">Liam</span><span class="c-prev" data-presence="online">last seen at 2:39:23 PM</span></span>
+                        </div>
+                        <div class="v-contact-row is-div">
+                          <span class="sq-avatar av-pine">M</span>
+                          <span class="c-body"><span class="c-name">Maya</span><span class="c-prev" data-presence="online">online</span></span>
+                        </div>
+                        <div class="v-contact-row">
+                          <span class="sq-avatar av-ocean">N</span>
+                          <span class="c-body"><span class="c-name">Noah</span><span class="c-prev">last seen at 12:31:50 PM</span></span>
+                        </div>
+                      </div>
+
+                      <span class="v-fab-main v-fab-single" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="10" cy="8" r="4"/><path d="M2 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/><line x1="20" y1="8" x2="20" y2="14" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/><line x1="17" y1="11" x2="23" y2="11" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/></svg>
+                      </span>
+                    </div>
+
+                    <div class="phone-view" data-view="settings" id="view-settings" aria-hidden="true">
+                      <div class="settings-subview is-active" id="subview-settings-home">
+                        <div class="v-settings-top">
+                          <span class="v-round-btn" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+                          </span>
+                          <span class="v-pill-actions v-pill-pair" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
+                          </span>
+                        </div>
+
+                        <div class="v-settings-hero">
+                          <span class="sq-avatar-lg av-mono-user">
+                            <span>AM</span>
+                            <i class="av-cam-badge" aria-hidden="true">
+                              <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5" fill="#FFFFFF"/></svg>
+                            </i>
+                          </span>
+                          <span class="v-hero-name">Alex M</span>
+                          <span class="v-hero-handle mono">@alexm_demo</span>
+                        </div>
+
+                        <button type="button" class="v-pref-entry" id="btn-open-vayu-prefs">
+                          <span class="v-ico-badge" aria-hidden="true">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 3.6L2.8 10.9c-.8.3-.8 1.5.1 1.7l4.6 1.5 1.8 5.4c.2.7 1.1.9 1.6.4l2.7-2.6 4.7 3.5c.6.4 1.5.1 1.7-.7l3-15.2c.2-.9-.7-1.6-1.6-1.3z"/></svg>
+                          </span>
+                          <span class="v-item-txt">Vayu Preferences</span>
+                          <svg class="v-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
+
+                        <div class="v-group-card v-settings-list">
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg></span>
+                            <span class="v-item-txt">Account</span>
+                          </div>
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                            <span class="v-item-txt">Chat Settings</span>
+                          </div>
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 11V7a5 5 0 0 1 10 0v4"/><rect x="4" y="11" width="16" height="10" rx="2"/></svg></span>
+                            <span class="v-item-txt">Privacy &amp; Security</span>
+                          </div>
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>
+                            <span class="v-item-txt">Notifications</span>
+                          </div>
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10h-8a2 2 0 0 1-2-2V2z"/></svg></span>
+                            <span class="v-item-txt">Data and Storage</span>
+                          </div>
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></span>
+                            <span class="v-item-txt">Chat Folders</span>
+                          </div>
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+                            <span class="v-item-txt">Devices</span>
+                            <span class="v-item-val mono">2</span>
+                          </div>
+                          <div class="v-list-item is-div">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="7" width="16" height="10" rx="2"/><rect x="6" y="10" width="8" height="4" rx="1" fill="#FFFFFF"/><line x1="21" y1="10" x2="21" y2="14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+                            <span class="v-item-txt">Power Saving</span>
+                          </div>
+                          <div class="v-list-item">
+                            <span class="v-ico-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><ellipse cx="12" cy="12" rx="4" ry="9"/></svg></span>
+                            <span class="v-item-txt">Language</span>
+                            <span class="v-item-val">English</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="settings-subview" id="subview-vayu-prefs" aria-hidden="true">
+                        <div class="v-prefs-top">
+                          <button type="button" class="v-round-btn" id="btn-prefs-back" aria-label="Back to settings">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                          </button>
+                          <div class="p-head-meta">
+                            <div class="p-name">Vayu Preferences</div>
+                            <div class="p-sub mono" id="pref-version-label">Vayu &middot; 03.02.48</div>
+                          </div>
+                        </div>
+
+                        <div class="v-section-label">PRIVACY &amp; FEATURES</div>
+                        <div class="v-group-card">
+                          <button type="button" class="pref-row" role="switch" aria-checked="false" id="sw-stay-offline">
+                            <span class="pref-row-txt">Stay Offline</span>
+                            <span class="m3-switch" aria-hidden="true"><i></i></span>
+                          </button>
+                          <button type="button" class="pref-row" role="switch" aria-checked="false" id="sw-read-no-tick">
+                            <span class="pref-row-txt">Read Without Ticks</span>
+                            <span class="m3-switch" aria-hidden="true"><i></i></span>
+                          </button>
+                          <button type="button" class="pref-row" role="switch" aria-checked="false" id="sw-lock-decoy">
+                            <span class="pref-row-txt">Lock Specific Chats &amp; Decoy</span>
+                            <span class="m3-switch" aria-hidden="true"><i></i></span>
+                          </button>
+                          <button type="button" class="pref-row" role="switch" aria-checked="true" id="sw-custom-emojis">
+                            <span class="pref-row-txt">Custom Emojis &amp; Reactions</span>
+                            <span class="m3-switch" aria-hidden="true"><i></i></span>
+                          </button>
+                          <button type="button" class="pref-row" role="switch" aria-checked="false" id="sw-save-deleted">
+                            <span class="pref-row-txt">Save Deleted &amp; Edited</span>
+                            <span class="m3-switch" aria-hidden="true"><i></i></span>
+                          </button>
+                          <button type="button" class="pref-row is-last" role="switch" aria-checked="true" id="sw-floating-nav">
+                            <span class="pref-row-txt">Floating Pill Bar</span>
+                            <span class="m3-switch" aria-hidden="true"><i></i></span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="phone-view" data-view="profile" id="view-profile" aria-hidden="true">
+                      <div class="v-settings-top">
+                        <span class="v-round-btn" aria-hidden="true">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+                        </span>
+                        <span class="v-round-btn" aria-hidden="true">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
+                        </span>
+                      </div>
+
+                      <div class="v-profile-hero">
+                        <span class="v-profile-mark" aria-hidden="true">
+                          <svg width="34" height="34" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M21.4 3.6L2.8 10.9c-.8.3-.8 1.5.1 1.7l4.6 1.5 1.8 5.4c.2.7 1.1.9 1.6.4l2.7-2.6 4.7 3.5c.6.4 1.5.1 1.7-.7l3-15.2c.2-.9-.7-1.6-1.6-1.3z"/></svg>
+                        </span>
+                        <span class="v-hero-name">Vayu <svg class="v-star-emj" width="12" height="12" viewBox="0 0 24 24" fill="#D4D4D8" aria-hidden="true"><path d="M12 2l2.9 6.1 6.7.9-4.8 4.7 1.1 6.7L12 17.2 6.1 20.4l1.1-6.7L2.4 9l6.7-.9z"/></svg></span>
+                        <span class="v-profile-status" id="profile-status-txt">online</span>
+                      </div>
+
+                      <div class="v-profile-actions">
+                        <span class="v-act-pill">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5" fill="#0D0D10"/></svg>
+                          <span>Set Photo</span>
+                        </span>
+                        <span class="v-act-pill">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z"/></svg>
+                          <span>Edit Info</span>
+                        </span>
+                        <button type="button" class="v-act-pill is-btn" id="btn-profile-to-settings">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+                          <span>Settings</span>
+                        </button>
+                      </div>
+
+                      <div class="v-group-card">
+                        <div class="v-card-cap">Channel</div>
+                        <div class="v-contact-row">
+                          <span class="sq-avatar av-plane" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M21.4 3.6L2.8 10.9c-.8.3-.8 1.5.1 1.7l4.6 1.5 1.8 5.4c.2.7 1.1.9 1.6.4l2.7-2.6 4.7 3.5c.6.4 1.5.1 1.7-.7l3-15.2c.2-.9-.7-1.6-1.6-1.3z"/></svg>
+                          </span>
+                          <span class="c-body">
+                            <span class="c-top"><span class="c-name">Vayu</span><span class="c-right"><svg class="c-dbl" width="12" height="9" viewBox="0 0 18 12" fill="none" stroke="#E4E4E7" stroke-width="1.9" stroke-linecap="round"><path d="M1 6.5l3.2 3.2L10.5 2"/><path d="M6.5 6.5l3.2 3.2L16.5 2"/></svg><span class="c-time mono">2:47:06 PM</span></span></span>
+                            <span class="c-bot"><span class="c-prev">Channel photo updated</span></span>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="v-group-card v-info-card">
+                        <div class="v-info-row is-div">
+                          <span class="v-info-val mono">@vayuhead</span>
+                          <span class="v-info-lbl">Username</span>
+                        </div>
+                        <div class="v-info-row is-div">
+                          <span class="v-info-val">DC5, Singapore, SG</span>
+                          <span class="v-info-lbl">Server</span>
+                        </div>
+                        <div class="v-info-row">
+                          <span class="v-info-val">Dec 27, 2026</span>
+                          <span class="v-info-lbl">Birthday</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="phone-dock-fade" id="phone-dock-fade" aria-hidden="true"></div>
+                  <div class="phone-dock" id="phone-dock" role="tablist" aria-label="Vayu bottom navigation">
+                    <div class="dock-indicator" id="dock-indicator" aria-hidden="true"></div>
+                    <button type="button" class="dock-tab is-active" data-dock-idx="0" data-dock-name="Chats" role="tab" aria-selected="true" aria-label="Chats">
+                      <span class="dock-ico-wrap">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4a2 2 0 0 0-2 2v17l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/><circle cx="8" cy="10" r="1.4" fill="#0F0F12"/><circle cx="12" cy="10" r="1.4" fill="#0F0F12"/><circle cx="16" cy="10" r="1.4" fill="#0F0F12"/></svg>
+                        <i class="dock-badge mono" id="dock-unread-badge">3</i>
+                      </span>
+                    </button>
+                    <button type="button" class="dock-tab" data-dock-idx="1" data-dock-name="Contacts" role="tab" aria-selected="false" aria-label="Contacts">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.5" r="2.7"/><path d="M6.8 18.2c1.2-2.2 3.1-3.2 5.2-3.2s4 1 5.2 3.2"/></svg>
+                    </button>
+                    <button type="button" class="dock-tab" data-dock-idx="2" data-dock-name="Settings" role="tab" aria-selected="false" aria-label="Settings">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    </button>
+                    <button type="button" class="dock-tab" data-dock-idx="3" data-dock-name="Profile" role="tab" aria-selected="false" aria-label="Profile">
+                      <span class="dock-profile-sq">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 3.6L2.8 10.9c-.8.3-.8 1.5.1 1.7l4.6 1.5 1.8 5.4c.2.7 1.1.9 1.6.4l2.7-2.6 4.7 3.5c.6.4 1.5.1 1.7-.7l3-15.2c.2-.9-.7-1.6-1.6-1.3z"/></svg>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mobile-hs-tabs" role="tablist" aria-label="Feature controls">
+            <button type="button" class="m-hs-tab is-active" data-m-tab="stealth">01 Stealth</button>
+            <button type="button" class="m-hs-tab" data-m-tab="history">02 History</button>
+            <button type="button" class="m-hs-tab" data-m-tab="lock">03 Decoy</button>
+            <button type="button" class="m-hs-tab" data-m-tab="dock">04 Dock</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="capabilities-section">
+      <div class="container">
+        <div class="cap-head reveal">
+          <span class="mono cap-eyebrow">EXCLUSIVE FEATURES</span>
+          <h2 class="editorial-h2">ENGINEERED<br>FOR DAILY CALM.</h2>
+          <p class="cap-lead">Every Vayu-exclusive feature built on top of Telegram, toggleable right inside Vayu Preferences.</p>
+          <div class="cap-filters" role="tablist" aria-label="Filter Vayu features">
+            <button type="button" class="cap-filter-pill is-active" data-cap-filter="all" role="tab" aria-selected="true">All <span class="mono">28</span></button>
+            <button type="button" class="cap-filter-pill" data-cap-filter="privacy" role="tab" aria-selected="false">Privacy &amp; Ghost <span class="mono">8</span></button>
+            <button type="button" class="cap-filter-pill" data-cap-filter="security" role="tab" aria-selected="false">Lock &amp; Security <span class="mono">5</span></button>
+            <button type="button" class="cap-filter-pill" data-cap-filter="display" role="tab" aria-selected="false">Display &amp; UI <span class="mono">6</span></button>
+            <button type="button" class="cap-filter-pill" data-cap-filter="tools" role="tab" aria-selected="false">Emojis &amp; Tools <span class="mono">6</span></button>
+            <button type="button" class="cap-filter-pill" data-cap-filter="speed" role="tab" aria-selected="false">Speed &amp; Updates <span class="mono">3</span></button>
+          </div>
+        </div>
+
+        <ol class="cap-list" id="cap-list">
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">01</span>
+            <div class="cap-body">
+              <h3>3-Mode Read Receipt Control</h3>
+              <p>Switch globally or per chat between Normal, Read on Reply (marks read only when you answer), and Ghost Reply (never sends read ticks), with a one-tap Send Read Receipt Now action.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">NORMAL BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">02</span>
+            <div class="cap-body">
+              <h3>Stay Offline</h3>
+              <p>Browse quietly without showing online and automatically go offline right after sending messages whenever Stay Offline is enabled.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">03</span>
+            <div class="cap-body">
+              <h3>Pulse Online Scheduler</h3>
+              <p>Configure a scheduled pulse window so your online presence updates only on the rhythm you allow instead of staying continuously active.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">04</span>
+            <div class="cap-body">
+              <h3>Hide Typing &amp; Recording</h3>
+              <p>Prevent others from seeing typing, uploading, or voice-recording indicators while you compose your messages.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">05</span>
+            <div class="cap-body">
+              <h3>Hide Story Views</h3>
+              <p>Browse stories privately without sending view receipts back to the poster.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">06</span>
+            <div class="cap-body">
+              <h3>Keep Deleted Messages</h3>
+              <p>Preserves original text from deleted messages inside a local Saved History viewer on your device so important context is never lost.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ON BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">07</span>
+            <div class="cap-body">
+              <h3>Keep Edited History</h3>
+              <p>Archives earlier versions of edited messages locally so you can review what changed inside any conversation anytime.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ON BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="privacy">
+            <span class="cap-num mono">08</span>
+            <div class="cap-body">
+              <h3>Protected Content &amp; Screenshot Controls</h3>
+              <p>Optional toggles to copy text, save media, forward clean copies without forward tags, and allow screenshots inside restricted or secret chats.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="security">
+            <span class="cap-num mono">09</span>
+            <div class="cap-body">
+              <h3>Single-Chat Lock</h3>
+              <p>Lock individual chats with automatic biometrics and Unified or Per-Chat PIN fallback. Relocks immediately on background, screen off, or exit with screenshot protection active.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">PER-CHAT SETUP</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="security">
+            <span class="cap-num mono">10</span>
+            <div class="cap-body">
+              <h3>Realistic Decoy Chat Mode</h3>
+              <p>Set a separate Decoy PIN that opens a text-and-sticker-only view with empty shared media tabs and optional saved decoy-sent messages.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="security">
+            <span class="cap-num mono">11</span>
+            <div class="cap-body">
+              <h3>Stealth Hide Chat</h3>
+              <p>Hide selected chats completely from your main list and search results. Access them exclusively through the Real-PIN-gated Hidden Chats menu.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">PER-CHAT SETUP</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="security">
+            <span class="cap-num mono">12</span>
+            <div class="cap-body">
+              <h3>Wrong-Chat Guard</h3>
+              <p>Adds a quick confirmation prompt before sending messages into marked sensitive chats or groups so accidental sends never slip through.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">PER-CHAT SETUP</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="security">
+            <span class="cap-num mono">13</span>
+            <div class="cap-body">
+              <h3>Panic Mode</h3>
+              <p>Trigger an instant blur, lock, or exit with a triple-tap on the top bar avatar, double-tap on the action bar, or shaking your phone 3 times with adjustable sensitivity.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="display">
+            <span class="cap-num mono">14</span>
+            <div class="cap-body">
+              <h3>Pure Black AMOLED &amp; Theme Lock</h3>
+              <p>Launches into true black with obsidian cards and keeps your chosen theme and wallpaper locked across restarts, cache clears, and app updates.</p>
+            </div>
+            <div class="cap-demo demo-palette" aria-hidden="true">
+              <span class="pal-chip" style="background:#000000" title="AMOLED Black (#000000)" aria-label="AMOLED Black"></span>
+              <span class="pal-chip" style="background:#0D0D10" title="Card Obsidian (#0D0D10)" aria-label="Card Obsidian"></span>
+              <span class="pal-chip" style="background:#242429" title="Elevated Charcoal (#242429)" aria-label="Elevated Charcoal"></span>
+              <span class="pal-chip" style="background:#FFFFFF" title="Crisp White (#FFFFFF)" aria-label="Crisp White"></span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="display">
+            <span class="cap-num mono">15</span>
+            <div class="cap-body">
+              <h3>3-Mode Floating Bottom Pill Bar</h3>
+              <p>Switch live between Icons &amp; Text, Icons Only, and Text Only, plus show or hide the optional Contacts tab without restarting the app.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ICONS &amp; TEXT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="display">
+            <span class="cap-num mono">16</span>
+            <div class="cap-body">
+              <h3>Compact Progressive Header Blur</h3>
+              <p>Tight, smooth top header blur on Android 12+ with zero hard cutoffs across Light, Dark, and Pure Black themes.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ON BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="display">
+            <span class="cap-num mono">17</span>
+            <div class="cap-body">
+              <h3>Plain Fonts &amp; Lookalike Filter</h3>
+              <p>Cleans fancy Unicode fonts, extra emojis, padding spaces, and symbols in display names and messages while keeping raw usernames and copy-paste intact.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">OFF BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="display">
+            <span class="cap-num mono">18</span>
+            <div class="cap-body">
+              <h3>Send-Message Fly Animation</h3>
+              <p>Toggle Vayu's smooth outgoing message transition animation right from Appearance settings.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">APPEARANCE</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="display">
+            <span class="cap-num mono">19</span>
+            <div class="cap-body">
+              <h3>Launcher App Icons</h3>
+              <p>Switch Vayu's home-screen icon style directly inside Vayu Preferences to match your monochrome or minimal setup.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">CUSTOMIZABLE</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="tools">
+            <span class="cap-num mono">20</span>
+            <div class="cap-body">
+              <h3>Custom Emojis &amp; Reactions Without Premium</h3>
+              <p>Use animated custom emojis inline in chats, bios, local emoji status, and message reactions with other Vayu users without Telegram Premium.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ON BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="tools">
+            <span class="cap-num mono">21</span>
+            <div class="cap-body">
+              <h3>Local Telegram Premium &amp; Rich Formatting</h3>
+              <p>Enable local interface perks and rich text formatting tools without paying for a Premium subscription.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">IN PREFERENCES</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="tools">
+            <span class="cap-num mono">22</span>
+            <div class="cap-body">
+              <h3>Shadow Notes</h3>
+              <p>Keep private per-chat notes right inside Vayu Tools without ever sending them to the conversation.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">PER-CHAT TOOL</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="tools">
+            <span class="cap-num mono">23</span>
+            <div class="cap-body">
+              <h3>Snooze Chats</h3>
+              <p>Temporarily mute and tuck noisy conversations away for a chosen duration, with one-tap restore from the chat menu.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">PER-CHAT SETUP</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="tools">
+            <span class="cap-num mono">24</span>
+            <div class="cap-body">
+              <h3>Offline Chat Analytics</h3>
+              <p>Inspect message counts and local activity breakdowns right on your device with zero cloud uploads.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ALWAYS AVAILABLE</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="tools">
+            <span class="cap-num mono">25</span>
+            <div class="cap-body">
+              <h3>Regex Filters &amp; Local Plugins</h3>
+              <p>Create custom regex message filters to clean clutter and import your own local plugin files with zero third-party catalogs.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">LOCAL ONLY</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="speed">
+            <span class="cap-num mono">26</span>
+            <div class="cap-body">
+              <h3>Instant High-Priority Notifications</h3>
+              <p>Encrypted push relay wakes your phone within seconds on normal battery settings with no unlimited battery needed, plus live status, Test Instant Push, and optional Keep-Alive fallback.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ON BY DEFAULT</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="speed">
+            <span class="cap-num mono">27</span>
+            <div class="cap-body">
+              <h3>Idle Chat Memory Eviction</h3>
+              <p>Automatically frees cached memory from idle conversations so Vayu stays light and smooth during long sessions.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">PERFORMANCE</span>
+            </div>
+          </li>
+
+          <li class="cap-row reveal" data-cap-cat="speed">
+            <span class="cap-num mono">28</span>
+            <div class="cap-body">
+              <h3>In-App Verified Updates &amp; Crash Reporting</h3>
+              <p>Checks GitHub Releases automatically, verifies package checksums before installing, and offers optional user-controlled crash reports with zero account data sent.</p>
+            </div>
+            <div class="cap-demo">
+              <span class="micro-pill mono">ON BY DEFAULT</span>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="install" class="install-section">
+      <div class="container">
+        <div class="install-head reveal">
+          <div>
+            <span class="mono cap-eyebrow">DEPLOYMENT</span>
+            <h2 class="editorial-h2">READY TO<br>INSTALL.</h2>
+          </div>
+          <a id="install-download-btn" class="cta-pill cta-dark magnetic" href="https://github.com/risumisra/vayu/releases/latest" target="_blank" rel="noopener noreferrer">
+            <span id="install-download-label">Download Vayu</span>
+            <svg class="arrow-glide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"/>
+              <polyline points="13 6 19 12 13 18"/>
+            </svg>
+          </a>
+        </div>
+
+        <div class="install-strip reveal">
+          <div class="install-step">
+            <span class="mono step-idx">01</span>
+            <h3>Download APK</h3>
+            <p>Fetch the latest signed <code>arm64-v8a</code> release straight from GitHub Releases.</p>
+          </div>
+          <div class="install-step">
+            <span class="mono step-idx">02</span>
+            <h3>Verify Checksum</h3>
+            <p>Confirm the 64-character SHA-256 digest below matches your downloaded package before opening it.</p>
+          </div>
+          <div class="install-step">
+            <span class="mono step-idx">03</span>
+            <h3>Install Side-by-Side</h3>
+            <p>Vayu installs alongside official Telegram with in-app update checks and signature verification.</p>
+          </div>
+        </div>
+
+        <div id="verify" class="verify-bar reveal">
+          <div class="verify-label mono">SHA-256</div>
+          <div class="verify-hash-wrap">
+            <code class="verify-hash mono" id="sha256-value">Fetching latest checksum from GitHub Releases...</code>
+          </div>
+          <button type="button" class="verify-copy-btn" id="copy-sha-btn" disabled>Copy</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand-block">
+        <a href="#top" class="footer-logo">
+          <svg width="26" height="22" viewBox="0 0 44 34" fill="none" aria-hidden="true">
+            <ellipse cx="22" cy="17" rx="19" ry="11" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.2"/>
+            <path d="M13 10.5L22 24.5L31 10.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Vayu</span>
+        </a>
+        <p class="footer-note">Open-source &middot; No Personal Tracking &middot; No Crashlytics</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="https://github.com/risumisra/vayu" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://t.me/vayugramofficial" target="_blank" rel="noopener noreferrer">Official Channel</a>
+        <a href="https://github.com/risumisra/vayu/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/risumisra/vayu/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 License</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

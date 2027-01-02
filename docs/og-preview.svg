@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#12171D"/>
+      <stop offset="0.58" stop-color="#222B35"/>
+      <stop offset="0.86" stop-color="#2B343E"/>
+      <stop offset="1" stop-color="#1A1E24"/>
+    </linearGradient>
+    <radialGradient id="mistA" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(290 420) scale(520 220)">
+      <stop offset="0" stop-color="#6A6460" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#6A6460" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mistB" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(940 240) scale(480 260)">
+      <stop offset="0" stop-color="#4A5664" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#4A5664" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(600 590) scale(640 160)">
+      <stop offset="0" stop-color="#DCE4DE" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#DCE4DE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#sky)"/>
+  <rect width="1200" height="630" fill="url(#mistA)"/>
+  <rect width="1200" height="630" fill="url(#mistB)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <line x1="60" y1="68" x2="1140" y2="68" stroke="#DCE4DE" stroke-opacity="0.12" stroke-width="1"/>
+  <line x1="60" y1="562" x2="1140" y2="562" stroke="#DCE4DE" stroke-opacity="0.12" stroke-width="1"/>
+  <g transform="translate(568 128)">
+    <ellipse cx="32" cy="24" rx="28" ry="16" stroke="#DCE4DE" stroke-opacity="0.38" stroke-width="1.5"/>
+    <ellipse cx="32" cy="24" rx="18" ry="22" stroke="#DCE4DE" stroke-opacity="0.24" stroke-width="1.4" transform="rotate(-24 32 24)"/>
+    <path d="M19 14L32 35L45 14" stroke="#DCE4DE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(270 218) scale(0.75)">
+    <path d="M22 18H74L118 128L162 18H212L144 162H92L22 18Z" fill="#DCE4DE"/>
+    <path d="M308 18H364L434 162H380L366 130H304L290 162H238L308 18ZM351 94L335 55L319 94H351Z" fill="#DCE4DE"/>
+    <path d="M448 18H504L546 92L588 18H644L572 130V162H520V130L448 18Z" fill="#DCE4DE"/>
+    <path d="M684 18H734V98C734 118 746 128 766 128C786 128 798 118 798 98V18H848V98C848 142 818 166 766 166C714 166 684 142 684 98V18Z" fill="#DCE4DE"/>
+    <path d="M126 122L184 18H198L134 134Z" fill="#12171D" fill-opacity="0.28"/>
+    <path d="M734 72L848 56V64L734 80Z" fill="#12171D" fill-opacity="0.2"/>
+  </g>
+  <text x="600" y="408" text-anchor="middle" fill="#DCE4DE" fill-opacity="0.78" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="500" letter-spacing="8">TELEGRAM FOR ANDROID</text>
+  <text x="60" y="596" fill="#DCE4DE" fill-opacity="0.58" font-family="JetBrains Mono, Consolas, monospace" font-size="15" letter-spacing="2">vayu.barbarik.dev</text>
+  <text x="1140" y="596" text-anchor="end" fill="#DCE4DE" fill-opacity="0.58" font-family="JetBrains Mono, Consolas, monospace" font-size="15" letter-spacing="2">OPEN SOURCE · GPL-3.0</text>
+</svg>

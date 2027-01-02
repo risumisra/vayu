@@ -1,0 +1,382 @@
+name: Build VAYU Signed Release APK
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - '.github/workflows/diagnose-apk.yml'
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v13.2.2-1)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Maximize runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          df -h
+
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python 3.11 for Chaquopy plugins
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Export Python 3.11 path
+        run: |
+          PY_BIN="$(which python3.11 || which python)"
+          echo "BUILD_PYTHON=$PY_BIN" >> "$GITHUB_ENV"
+          "$PY_BIN" --version
+
+      - name: Install Android SDK 36/37, Build-Tools, NDK 29, CMake 4+
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMGR="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          SDK_LIST="$("$SDKMGR" --list 2>/dev/null || true)"
+          CMAKE_PKG="$(echo "$SDK_LIST" | grep -oE 'cmake;4\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)"
+          if [ -z "$CMAKE_PKG" ]; then CMAKE_PKG="cmake;4.0.2"; fi
+          echo "Installing CMake: $CMAKE_PKG"
+          "$SDKMGR" \
+            "platform-tools" \
+            "platforms;android-36" \
+            "platforms;android-37.0" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "$CMAKE_PKG"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+          validate-wrappers: false
+
+      - name: Validate required secrets
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_STORE_PASSWORD: ${{ secrets.SIGNING_KEY_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          for v in TELEGRAM_API_ID TELEGRAM_API_HASH SIGNING_KEYSTORE_BASE64 SIGNING_KEY_ALIAS SIGNING_KEY_STORE_PASSWORD SIGNING_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing required GitHub secret: $v"
+              exit 1
+            fi
+          done
+
+      - name: Configure signing keystore, optional google-services.json, and API_KEYS
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          MAPS_V2_API: ${{ secrets.MAPS_V2_API }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_STORE_PASSWORD: ${{ secrets.SIGNING_KEY_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          mkdir -p TMessagesProj/config
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/config/exteraGram.jks
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > TMessagesProj/google-services.json
+            "$BUILD_PYTHON" -c "import json; d=json.load(open('TMessagesProj/google-services.json')); pkgs=[c.get('client_info',{}).get('android_client_info',{}).get('package_name') for c in d.get('client',[])]; assert 'com.barbarik.vayu' in pkgs, 'Missing com.barbarik.vayu in google-services.json'"
+            echo "FCM google-services.json validated for com.barbarik.vayu"
+          else
+            rm -f TMessagesProj/google-services.json
+            echo "GOOGLE_SERVICES_JSON_BASE64 not set; building with Keep-Alive fallback only"
+          fi
+          API_ID_CLEAN="$(printf '%s' "$TELEGRAM_API_ID" | tr -cd '0-9')"
+          HASH_CLEAN="$(printf '%s' "$TELEGRAM_API_HASH" | tr -d '"\r\n\t ')"
+          MAPS_CLEAN="$(printf '%s' "$MAPS_V2_API" | tr -d '"\r\n')"
+          KEY_ALIAS_CLEAN="$(printf '%s' "$SIGNING_KEY_ALIAS" | tr -d '\r\n')"
+          STORE_PASS_CLEAN="$(printf '%s' "$SIGNING_KEY_STORE_PASSWORD" | tr -d '\r\n')"
+          KEY_PASS_CLEAN="$(printf '%s' "$SIGNING_KEY_PASSWORD" | tr -d '\r\n')"
+          keytool -list -keystore TMessagesProj/config/exteraGram.jks -storepass "$STORE_PASS_CLEAN" -alias "$KEY_ALIAS_CLEAN" > /dev/null
+          cat > API_KEYS <<EOF
+          APP_ID = ${API_ID_CLEAN}
+          APP_HASH = "${HASH_CLEAN}"
+          MAPS_V2_API = "${MAPS_CLEAN}"
+          SIGNING_KEY_PASSWORD = ${KEY_PASS_CLEAN}
+          SIGNING_KEY_ALIAS = ${KEY_ALIAS_CLEAN}
+          SIGNING_KEY_STORE_PASSWORD = ${STORE_PASS_CLEAN}
+          EOF
+
+      - name: Build full arm64-v8a release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VAYU_STATS_ENDPOINT: ${{ secrets.VAYU_STATS_ENDPOINT }}
+          VAYU_STATS_TOKEN: ${{ secrets.VAYU_STATS_TOKEN }}
+          VAYU_PUSH_RELAY_URL: ${{ secrets.VAYU_PUSH_RELAY_URL }}
+          VAYU_CRASH_ENDPOINT: ${{ secrets.VAYU_CRASH_ENDPOINT }}
+        run: |
+          chmod +x gradlew
+          BASE_CODE="$(grep '^APP_VERSION_CODE=' gradle.properties | cut -d= -f2 | tr -d '\r')"
+          CI_VERSION_CODE=$((BASE_CODE + GITHUB_RUN_NUMBER))
+          echo "Using strictly incremented APP_VERSION_CODE=$CI_VERSION_CODE"
+          ./gradlew :TMessagesProj:assembleFullArm64Release --no-daemon --stacktrace \
+            -PAPP_VERSION_CODE="$CI_VERSION_CODE" \
+            -PVAYU_STATS_ENDPOINT="${VAYU_STATS_ENDPOINT:-}" \
+            -PVAYU_STATS_TOKEN="${VAYU_STATS_TOKEN:-}" \
+            -PVAYU_PUSH_RELAY_URL="${VAYU_PUSH_RELAY_URL:-}" \
+            -PVAYU_CRASH_ENDPOINT="${VAYU_CRASH_ENDPOINT:-}" \
+            -Dorg.gradle.jvmargs="-Xmx6144M -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8 -XX:+UseParallelGC"
+
+      - name: Verify APK installability, alignment, signing, ABIs, and merged manifest
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BT="$SDK_ROOT/build-tools/36.0.0"
+          APK="$(find TMessagesProj/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          if [ -z "$APK" ]; then
+            echo "::error::No APK found"
+            exit 1
+          fi
+          echo "=== AAPT2 DUMP BADGING ==="
+          BADGING="$("$BT/aapt2" dump badging "$APK")"
+          echo "$BADGING" | grep -E '^(package:|minSdkVersion:|targetSdkVersion:|native-code:|application-label:|application-icon-)'
+          echo "$BADGING" | grep -q "name='com.barbarik.vayu'" || { echo "::error::Package name mismatch"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='03.02.48'" || { echo "::error::versionName is not 03.02.48"; exit 1; }
+          echo "$BADGING" | grep -q "application-label:'Vayu'" || { echo "::error::Application label is not Vayu"; exit 1; }
+          echo "$BADGING" | grep -q "native-code:.*'arm64-v8a'" || { echo "::error::Missing arm64-v8a native-code"; exit 1; }
+
+          echo "=== RESOURCE & BRANDING AUDIT ==="
+          if grep -rnE '@exteraPlugins|exteraGram Utilities|based on @exteraGram|@exteraOwner' TMessagesProj/src/main/res/values*/extera.xml TMessagesProj/src/main/java/com/exteragram/messenger/utils/AppUtils.java TMessagesProj/src/main/java/com/barbarik/; then
+            echo "::error::Leftover user-facing exteraGram branding detected"
+            exit 1
+          fi
+          echo "OK: zero leftover user-facing exteraGram/@exteraPlugins strings"
+
+          echo "=== VERIFY VERSION CODE STRICTLY INCREMENTED ==="
+          PREV_CODE="$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
+          if [ -z "$PREV_CODE" ] || [ "$PREV_CODE" -le 73365 ]; then
+            echo "::error::versionCode ($PREV_CODE) must strictly exceed previous release (73365)"
+            exit 1
+          fi
+          echo "OK: versionCode=$PREV_CODE > 73365"
+
+          echo "=== APKSIGNER VERIFY ==="
+          SIGN_OUT="$("$BT/apksigner" verify --verbose --print-certs "$APK")"
+          echo "$SIGN_OUT"
+          echo "$SIGN_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" || { echo "::error::v2 signature missing"; exit 1; }
+          echo "$SIGN_OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" || { echo "::error::v3 signature missing"; exit 1; }
+
+          echo "=== ZIPALIGN 4 & 16K CHECK ==="
+          "$BT/zipalign" -c -v 4 "$APK" | tail -n 5
+          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 5
+
+          echo "=== MERGED MANIFEST & BINARY AUDIT ==="
+          "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/merged_manifest.txt
+          python3 - "$APK" "/tmp/merged_manifest.txt" <<'PY'
+          import sys, zipfile, re
+
+          apk_path, manifest_path = sys.argv[1], sys.argv[2]
+          with open(manifest_path, "r", encoding="utf-8", errors="replace") as f:
+              txt = f.read()
+
+          if re.search(r'android:testOnly\([^)]*\)=true', txt):
+              raise SystemExit("ERROR: android:testOnly=true detected")
+          if re.search(r'android:debuggable\([^)]*\)=true', txt):
+              raise SystemExit("ERROR: android:debuggable=true detected")
+
+          app_pos = txt.find("E: application ")
+          if app_pos == -1:
+              raise SystemExit("ERROR: missing <application> in merged manifest")
+          app_txt = txt[app_pos:]
+
+          app_header_lines = []
+          app_indent = None
+          for ln in txt[app_pos:].splitlines():
+              if not app_header_lines:
+                  m_i = re.match(r'^(\s*)E: application ', ln)
+                  app_indent = len(m_i.group(1)) if m_i else 0
+                  app_header_lines.append(ln)
+              elif re.match(r'^\s*A: ', ln):
+                  app_header_lines.append(ln)
+              else:
+                  break
+          app_header = "\n".join(app_header_lines)
+          print("=== APPLICATION MANIFEST ATTRS ===")
+          for ln in app_header_lines:
+              if any(k in ln for k in ("android:label", "android:icon", "android:roundIcon", "android:name")):
+                  print(ln.strip())
+          m_label = re.search(r'android:label\([^)]*\)=(.+)', app_header)
+          if not m_label:
+              raise SystemExit("ERROR: <application> is missing android:label")
+          label_val = m_label.group(1).strip()
+          if "ApplicationLoader" in label_val:
+              raise SystemExit(f"ERROR: <application> label resolved to ApplicationLoader: {label_val}")
+          if not re.search(r'android:icon\([^)]*\)=@0x[0-9a-fA-F]+', app_header):
+              raise SystemExit("ERROR: <application> is missing resolved android:icon resource")
+          if not re.search(r'android:roundIcon\([^)]*\)=@0x[0-9a-fA-F]+', app_header):
+              raise SystemExit("ERROR: <application> is missing resolved android:roundIcon resource")
+          print(f"OK: <application> label={label_val}, icon & roundIcon resolved")
+
+          bad_auth = []
+          for m in re.finditer(r'android:authorities\([^)]*\)="([^"]+)"', app_txt):
+              auth = m.group(1)
+              if not auth.startswith("com.barbarik.vayu."):
+                  bad_auth.append(auth)
+          if bad_auth:
+              raise SystemExit(f"ERROR: conflicting provider authorities: {bad_auth}")
+
+          bad_perms = []
+          for m in re.finditer(r'E: permission [^\n]+\n(?:\s+A: [^\n]+\n)+', txt):
+              block = m.group(0)
+              nm = re.search(r'android:name\([^)]*\)="([^"]+)"', block)
+              if nm and not nm.group(1).startswith("com.barbarik.vayu."):
+                  bad_perms.append(nm.group(1))
+          if bad_perms:
+              raise SystemExit(f"ERROR: un-prefixed custom permissions: {bad_perms}")
+
+          lines = txt.splitlines()
+          missing_exported = []
+          i = 0
+          while i < len(lines):
+              ln = lines[i]
+              m = re.match(r'^(\s*)E: (activity|activity-alias|service|receiver) ', ln)
+              if m:
+                  indent = len(m.group(1))
+                  tag = m.group(2)
+                  block_lines = [ln]
+                  j = i + 1
+                  while j < len(lines):
+                      nxt = lines[j]
+                      if re.match(r'^\s{0,' + str(indent) + r'}E: ', nxt):
+                          break
+                      block_lines.append(nxt)
+                      j += 1
+                  block = "\n".join(block_lines)
+                  if "E: intent-filter " in block and "android:exported(" not in block:
+                      nm = re.search(r'android:name\([^)]*\)="([^"]+)"', block)
+                      missing_exported.append(f"{tag}:{nm.group(1) if nm else '?'}")
+                  i = j
+                  continue
+              i += 1
+          if missing_exported:
+              raise SystemExit(f"ERROR: missing android:exported on intent-filter components: {missing_exported}")
+
+          with zipfile.ZipFile(apk_path) as z:
+              arsc = z.getinfo("resources.arsc")
+              if arsc.compress_type != 0:
+                  raise SystemExit("ERROR: resources.arsc must be uncompressed")
+              bad_abis = []
+              bad_elfs = []
+              so_count = 0
+              for info in z.infolist():
+                  if info.filename.startswith("lib/"):
+                      parts = info.filename.split("/")
+                      if len(parts) < 3 or parts[1] != "arm64-v8a":
+                          bad_abis.append(info.filename)
+                      if info.filename.endswith(".so"):
+                          so_count += 1
+                          hdr = z.read(info)[:20]
+                          if hdr[:4] != b"\x7fELF" or hdr[4] != 2 or int.from_bytes(hdr[18:20], "little") != 183:
+                              bad_elfs.append(info.filename)
+              if bad_abis:
+                  raise SystemExit(f"ERROR: unexpected ABI entries: {bad_abis}")
+              if bad_elfs:
+                  raise SystemExit(f"ERROR: invalid arm64-v8a ELF .so files: {bad_elfs}")
+              if so_count == 0:
+                  raise SystemExit("ERROR: no .so libraries found")
+              print(f"OK: resources.arsc uncompressed, {so_count} valid arm64-v8a ELF64 .so files")
+              print("OK: all provider authorities, custom permissions, and exported attributes verified")
+          PY
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "::error::Release APK must not be debuggable"
+            exit 1
+          fi
+          echo "OK: application-debuggable is false"
+
+      - name: Collect APK and generate SHA-256 checksum
+        id: pkg
+        run: |
+          APK_PATH="$(find TMessagesProj/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::No APK found in TMessagesProj/build/outputs/apk"
+            exit 1
+          fi
+          APK_NAME="$(basename "$APK_PATH")"
+          mkdir -p release-dist
+          cp "$APK_PATH" "release-dist/$APK_NAME"
+          (cd release-dist && sha256sum "$APK_NAME" > "${APK_NAME}.sha256" && cat "${APK_NAME}.sha256")
+          SHA="$(awk '{print $1}' "release-dist/${APK_NAME}.sha256")"
+          SIZE="$(stat -c%s "release-dist/$APK_NAME")"
+          PREV_CODE="$(awk -F= '/^APP_VERSION_CODE=/{print $2}' gradle.properties | tr -d '\r')"
+          PREV_CODE="$(( (PREV_CODE + GITHUB_RUN_NUMBER) * 10 + 5 ))"
+          VERSION_NAME="03.02.48"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            TAG="v${VERSION_NAME}-${GITHUB_RUN_NUMBER}"
+          fi
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          cat > release-dist/RELEASE_NOTES.md <<EOF
+          ### VAYU ${TAG} (arm64-v8a)
+
+          - **Package ID:** \`com.barbarik.vayu\` (installs side-by-side with official Telegram)
+          - **versionCode:** \`${PREV_CODE}\`
+          - **Base:** Vayu ${VERSION_NAME} (Material 3, 120Hz rendering, full flavor with local Python plugins)
+          - **Highlights:** Symmetrical 16dp Pure Black obsidian cards, monochrome read ticks & media labels, high-contrast bottom pill bar, progressive header blur scrim, quiet view-once MediaStore saving, R8 optimized & obfuscated release build, auto-biometrics Chat Lock with real ChatActivity Decoy, Stay Offline mode, offline SQLite history & analytics, Plain Fonts, Protected Content bypass, and SHA-256 verified in-app updates.
+          - **SHA-256:** \`${SHA}\`
+          EOF
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VAYU-arm64-v8a-release
+          path: release-dist/*
+          retention-days: 30
+
+      - name: Upload private R8 mapping artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VAYU-r8-mapping-private
+          path: TMessagesProj/build/outputs/mapping/**/mapping.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.pkg.outputs.release_tag }}
+          name: VAYU ${{ steps.pkg.outputs.release_tag }}
+          body_path: release-dist/RELEASE_NOTES.md
+          draft: false
+          prerelease: false
+          files: |
+            release-dist/${{ steps.pkg.outputs.apk_name }}
+            release-dist/${{ steps.pkg.outputs.apk_name }}.sha256
