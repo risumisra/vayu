@@ -149,7 +149,7 @@ public final class SavedHistoryActivity extends BaseFragment {
         rows.add(new Row(0, TYPE_INFO, "Auto-prune removes oldest saved records and media when limits are exceeded.", null, false, false));
 
         if (adapter != null) {
-            adapter.notifyDataSetChanged();
+            VayuUiUtils.safeNotifyDataSetChanged(listView, adapter);
         }
     }
 

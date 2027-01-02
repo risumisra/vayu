@@ -825,4 +825,62 @@ public final class VayuConfig {
     public static void setLastNotifiedUpdateCode(long versionCode) {
         getPrefs().edit().putLong("last_notified_update_code", versionCode).apply();
     }
+
+    public static boolean isCustomDeviceIdentityEnabled() {
+        return getPrefs().getBoolean("custom_device_identity_enabled", false);
+    }
+
+    public static void setCustomDeviceIdentityEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("custom_device_identity_enabled", enabled).apply();
+    }
+
+    public static String getCustomDeviceModel() {
+        return sanitizeIdentity(getPrefs().getString("custom_device_model", ""));
+    }
+
+    public static void setCustomDeviceModel(String model) {
+        getPrefs().edit().putString("custom_device_model", sanitizeIdentity(model)).apply();
+    }
+
+    public static String getCustomSystemVersion() {
+        return sanitizeIdentity(getPrefs().getString("custom_system_version", ""));
+    }
+
+    public static void setCustomSystemVersion(String systemVersion) {
+        getPrefs().edit().putString("custom_system_version", sanitizeIdentity(systemVersion)).apply();
+    }
+
+    public static String sanitizeIdentity(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(Math.min(raw.length(), 64));
+        for (int i = 0; i < raw.length() && sb.length() < 64; i++) {
+            char c = raw.charAt(i);
+            if (c >= 0x20 && c != 0x7F) {
+                sb.append(c);
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    public static String resolveDeviceModel(String realModel) {
+        if (isCustomDeviceIdentityEnabled()) {
+            String custom = getCustomDeviceModel();
+            if (!custom.isEmpty()) {
+                return custom;
+            }
+        }
+        return realModel;
+    }
+
+    public static String resolveSystemVersion(String realSystemVersion) {
+        if (isCustomDeviceIdentityEnabled()) {
+            String custom = getCustomSystemVersion();
+            if (!custom.isEmpty()) {
+                return custom;
+            }
+        }
+        return realSystemVersion;
+    }
 }

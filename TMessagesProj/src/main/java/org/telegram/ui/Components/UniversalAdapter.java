@@ -341,7 +341,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
             if (animated) {
                 setItems(oldItems, items);
             } else {
-                notifyDataSetChanged();
+                com.barbarik.vayu.ui.VayuUiUtils.safeNotifyDataSetChanged(listView, this);
             }
         }
     }

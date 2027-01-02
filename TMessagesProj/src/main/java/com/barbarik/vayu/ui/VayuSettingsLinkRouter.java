@@ -24,6 +24,7 @@ public final class VayuSettingsLinkRouter {
         KEY_TO_SECTION.put("keep_edited", "privacy");
         KEY_TO_SECTION.put("chat_lock", "privacy");
         KEY_TO_SECTION.put("guarded_chats", "privacy");
+        KEY_TO_SECTION.put("custom_device_identity", "privacy");
         KEY_TO_SECTION.put("panic_mode", "privacy");
         KEY_TO_SECTION.put("plain_fonts", "chats");
         KEY_TO_SECTION.put("transfer_boost", "media");

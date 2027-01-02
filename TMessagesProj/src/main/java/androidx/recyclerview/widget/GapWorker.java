@@ -309,7 +309,7 @@ final class GapWorker implements Runnable {
             FileLog.e(e);
             AndroidUtilities.runOnUIThread(() -> {
                 if (view.getAdapter() != null) {
-                    view.getAdapter().notifyDataSetChanged();
+                    com.barbarik.vayu.ui.VayuUiUtils.safeNotifyDataSetChanged(view, view.getAdapter());
                 }
             });
             return null;

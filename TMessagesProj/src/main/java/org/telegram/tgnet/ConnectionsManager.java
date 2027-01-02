@@ -266,6 +266,8 @@ public class ConnectionsManager extends BaseController {
         if (systemVersion.trim().length() == 0) {
             systemVersion = "SDK Unknown";
         }
+        deviceModel = com.barbarik.vayu.config.VayuConfig.resolveDeviceModel(deviceModel);
+        systemVersion = com.barbarik.vayu.config.VayuConfig.resolveSystemVersion(systemVersion);
         getUserConfig().loadConfig();
         String pushString = getRegId();
         String fingerprint = AndroidUtilities.getCertificateSHA256Fingerprint();

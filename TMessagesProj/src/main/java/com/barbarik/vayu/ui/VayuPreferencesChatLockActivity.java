@@ -186,7 +186,7 @@ public final class VayuPreferencesChatLockActivity extends BaseFragment {
         rows.add(new Row(0, TYPE_INFO, "Hidden chats are excluded from the main list, folders, archive, and search until unlocked with your Real PIN.", null, false, false));
 
         if (adapter != null) {
-            adapter.notifyDataSetChanged();
+            VayuUiUtils.safeNotifyDataSetChanged(listView, adapter);
         }
     }
 

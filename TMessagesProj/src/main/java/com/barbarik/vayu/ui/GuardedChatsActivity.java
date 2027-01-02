@@ -96,7 +96,7 @@ public final class GuardedChatsActivity extends BaseFragment {
     private void refresh() {
         guardedIds = VayuDatabase.getInstance().getGuardedChatIds();
         if (adapter != null) {
-            adapter.notifyDataSetChanged();
+            VayuUiUtils.safeNotifyDataSetChanged(listView, adapter);
         }
     }
 

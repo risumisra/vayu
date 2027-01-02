@@ -998,7 +998,30 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
                 default:
                     SessionCell sessionCell = (SessionCell) holder.itemView;
                     if (position == currentSessionRow) {
-                        sessionCell.setSession(currentSession != null ? currentSession : createLocalSession(), !sessions.isEmpty() || !passwordSessions.isEmpty() || qrCodeRow != -1);
+                        TLRPC.TL_authorization baseAuth = currentSession != null ? currentSession : createLocalSession();
+                        if (com.barbarik.vayu.config.VayuConfig.isCustomDeviceIdentityEnabled()) {
+                            TLRPC.TL_authorization displayAuth = new TLRPC.TL_authorization();
+                            displayAuth.flags = baseAuth.flags;
+                            displayAuth.hash = baseAuth.hash;
+                            displayAuth.current = baseAuth.current;
+                            displayAuth.official_app = baseAuth.official_app;
+                            displayAuth.password_pending = baseAuth.password_pending;
+                            displayAuth.unconfirmed = baseAuth.unconfirmed;
+                            displayAuth.device_model = baseAuth.device_model + " (Custom Identity Active)";
+                            displayAuth.platform = baseAuth.platform;
+                            displayAuth.system_version = baseAuth.system_version;
+                            displayAuth.api_id = baseAuth.api_id;
+                            displayAuth.app_name = baseAuth.app_name;
+                            displayAuth.app_version = baseAuth.app_version;
+                            displayAuth.date_created = baseAuth.date_created;
+                            displayAuth.date_active = baseAuth.date_active;
+                            displayAuth.ip = baseAuth.ip;
+                            displayAuth.country = baseAuth.country;
+                            displayAuth.region = baseAuth.region;
+                            sessionCell.setSession(displayAuth, !sessions.isEmpty() || !passwordSessions.isEmpty() || qrCodeRow != -1);
+                        } else {
+                            sessionCell.setSession(baseAuth, !sessions.isEmpty() || !passwordSessions.isEmpty() || qrCodeRow != -1);
+                        }
                     } else if (position >= otherSessionsStartRow && position < otherSessionsEndRow) {
                         sessionCell.setSession(sessions.get(position - otherSessionsStartRow), position != otherSessionsEndRow - 1);
                     } else if (position >= botSessionsStartRow && position < botSessionsEndRow) {

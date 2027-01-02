@@ -134,6 +134,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_TIMESTAMP_DATE = 67;
     private static final int ID_WIDER_CHANNEL_POSTS = 68;
     private static final int ID_BG_UPDATE_CHECKS = 69;
+    private static final int ID_CUSTOM_DEVICE_IDENTITY = 70;
 
     private final String initialSection;
     private final String initialKey;
@@ -187,6 +188,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_KEEP_EDITED:
             case ID_CHAT_LOCK_SCREEN:
             case ID_GUARDED_CHATS:
+            case ID_CUSTOM_DEVICE_IDENTITY:
             case ID_PANIC_AVATAR:
             case ID_PANIC_SHAKE:
             case ID_PANIC_BAR:
@@ -239,6 +241,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
             case ID_KEEP_EDITED: return "keep_edited";
             case ID_CHAT_LOCK_SCREEN: return "chat_lock";
             case ID_GUARDED_CHATS: return "guarded_chats";
+            case ID_CUSTOM_DEVICE_IDENTITY: return "custom_device_identity";
             case ID_PANIC_ACTION: return "panic_mode";
             case ID_TRANSFER_BOOST: return "transfer_boost";
             case ID_VIDEO_SHAPE: return "video_shape";
@@ -379,12 +382,12 @@ public final class VayuPreferencesActivity extends BaseFragment {
                     lm.scrollToPositionWithOffset(pos, AndroidUtilities.dp(80));
                 }
                 if (adapter != null) {
-                    adapter.notifyItemChanged(pos);
+                    VayuUiUtils.safeNotifyItemChanged(listView, adapter, pos);
                 }
                 listView.postDelayed(() -> {
                     highlightedPosition = -1;
                     if (adapter != null) {
-                        adapter.notifyItemChanged(pos);
+                        VayuUiUtils.safeNotifyItemChanged(listView, adapter, pos);
                     }
                 }, 1400L);
             });
@@ -441,7 +444,9 @@ public final class VayuPreferencesActivity extends BaseFragment {
 
         rows.add(new Row(0, TYPE_HEADER, "Chat Lock & Guard", null, false, false));
         rows.add(new Row(ID_CHAT_LOCK_SCREEN, TYPE_SETTINGS, "Chat Lock & Decoy PIN", db.getLockedChatCount() + " locked", false, true));
-        rows.add(new Row(ID_GUARDED_CHATS, TYPE_SETTINGS, "Wrong-Chat Guard", db.getGuardedChatIds().size() + " guarded", false, false));
+        rows.add(new Row(ID_GUARDED_CHATS, TYPE_SETTINGS, "Wrong-Chat Guard", db.getGuardedChatIds().size() + " guarded", false, true));
+        String identityVal = VayuConfig.isCustomDeviceIdentityEnabled() ? (VayuConfig.getCustomDeviceModel().isEmpty() ? "Active" : VayuConfig.getCustomDeviceModel()) : "Off";
+        rows.add(new Row(ID_CUSTOM_DEVICE_IDENTITY, TYPE_SETTINGS, "Custom Device Identity", identityVal, false, false));
         rows.add(new Row(0, TYPE_SHADOW, null, null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "Panic Mode", null, false, false));
@@ -527,7 +532,7 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(0, TYPE_INFO, VayuConfig.ATTRIBUTION_TEXT, null, false, false));
 
         if (adapter != null) {
-            adapter.notifyDataSetChanged();
+            VayuUiUtils.safeNotifyDataSetChanged(listView, adapter);
         }
     }
 
@@ -997,6 +1002,9 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
                 break;
             }
+            case ID_CUSTOM_DEVICE_IDENTITY:
+                showCustomDeviceIdentityDialog(context);
+                break;
             case ID_CHECK_UPDATE:
                 if (getParentActivity() != null) {
                     VayuUpdater.checkForUpdates(getParentActivity(), true);
@@ -1294,6 +1302,134 @@ public final class VayuPreferencesActivity extends BaseFragment {
 
         private boolean isCardType(int type) {
             return type == TYPE_CHECK || type == TYPE_SETTINGS;
+        }
+    }
+
+    private void showCustomDeviceIdentityDialog(Context context) {
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        LinearLayout container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = AndroidUtilities.dp(18);
+        container.setPadding(pad, AndroidUtilities.dp(8), pad, AndroidUtilities.dp(8));
+        container.setBackgroundColor(0xFF0D0D10);
+
+        android.widget.Switch enableSwitch = new android.widget.Switch(context);
+        enableSwitch.setText("Enable Custom Identity");
+        enableSwitch.setTextColor(0xFFFFFFFF);
+        enableSwitch.setChecked(VayuConfig.isCustomDeviceIdentityEnabled());
+        container.addView(enableSwitch, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+
+        android.widget.TextView presetHeader = new android.widget.TextView(context);
+        presetHeader.setText("Quick Presets");
+        presetHeader.setTextSize(12);
+        presetHeader.setTextColor(0xFF8E8E93);
+        container.addView(presetHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+
+        EditText modelField = new EditText(context);
+        modelField.setHint("Device Model");
+        modelField.setHintTextColor(0xFF71717A);
+        modelField.setTextColor(0xFFFFFFFF);
+        modelField.setText(VayuConfig.getCustomDeviceModel());
+        modelField.setSingleLine(true);
+
+        EditText osField = new EditText(context);
+        osField.setHint("OS / System Version");
+        osField.setHintTextColor(0xFF71717A);
+        osField.setTextColor(0xFFFFFFFF);
+        osField.setText(VayuConfig.getCustomSystemVersion());
+        osField.setSingleLine(true);
+
+        String[][] presets = new String[][]{
+                {"Real Device (Default)", "", ""},
+                {"Chrome 132 (Windows 11)", "Chrome 132", "Windows 11"},
+                {"Safari 18 (macOS 15)", "Safari 18", "macOS 15.2"},
+                {"Firefox 134 (Linux)", "Firefox 134", "Ubuntu Linux"},
+                {"iPhone 16 Pro (iOS 18)", "iPhone 16 Pro", "iOS 18.2"},
+                {"Pixel 9 Pro (Android 15)", "Google Pixel 9 Pro", "Android 15"}
+        };
+        for (String[] preset : presets) {
+            android.widget.TextView chip = new android.widget.TextView(context);
+            chip.setText(preset[0]);
+            chip.setTextSize(13);
+            chip.setTextColor(0xFFE4E4E7);
+            int hp = AndroidUtilities.dp(12);
+            int vp = AndroidUtilities.dp(9);
+            chip.setPadding(hp, vp, hp, vp);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xFF18181D);
+            bg.setCornerRadius(AndroidUtilities.dp(10));
+            bg.setStroke(1, 0xFF27272E);
+            chip.setBackground(bg);
+            chip.setOnClickListener(v -> {
+                if (preset[1].isEmpty() && preset[2].isEmpty()) {
+                    enableSwitch.setChecked(false);
+                } else {
+                    enableSwitch.setChecked(true);
+                }
+                modelField.setText(preset[1]);
+                osField.setText(preset[2]);
+            });
+            container.addView(chip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+        }
+
+        android.widget.TextView modelLabel = new android.widget.TextView(context);
+        modelLabel.setText("Device Model");
+        modelLabel.setTextSize(12);
+        modelLabel.setTextColor(0xFF8E8E93);
+        container.addView(modelLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 2));
+        container.addView(modelField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
+
+        android.widget.TextView osLabel = new android.widget.TextView(context);
+        osLabel.setText("OS / System Version");
+        osLabel.setTextSize(12);
+        osLabel.setTextColor(0xFF8E8E93);
+        container.addView(osLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 2));
+        container.addView(osField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        android.widget.TextView note = new android.widget.TextView(context);
+        note.setText("Changes the device model and OS shown in Settings > Devices. Restart Vayu to apply on reconnect. Some existing sessions only update after a fresh login. App name and IP city are controlled by Telegram servers.");
+        note.setTextSize(12);
+        note.setTextColor(0xFFA1A1AA);
+        container.addView(note, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        scroll.addView(container);
+
+        AlertDialog dialog = new AlertDialog.Builder(context)
+                .setTitle("Custom Device Identity")
+                .setView(scroll)
+                .setNeutralButton("Reset to Default", (d, w) -> {
+                    VayuConfig.setCustomDeviceIdentityEnabled(false);
+                    VayuConfig.setCustomDeviceModel("");
+                    VayuConfig.setCustomSystemVersion("");
+                    rebuildRows();
+                    Toast.makeText(context, "Device identity reset", Toast.LENGTH_SHORT).show();
+                    restartVayuApp(context);
+                })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save & Restart", (d, w) -> {
+                    boolean enabled = enableSwitch.isChecked();
+                    String model = VayuConfig.sanitizeIdentity(modelField.getText().toString());
+                    String osVer = VayuConfig.sanitizeIdentity(osField.getText().toString());
+                    VayuConfig.setCustomDeviceIdentityEnabled(enabled && (!model.isEmpty() || !osVer.isEmpty()));
+                    VayuConfig.setCustomDeviceModel(model);
+                    VayuConfig.setCustomSystemVersion(osVer);
+                    rebuildRows();
+                    restartVayuApp(context);
+                })
+                .create();
+        dialog.show();
+    }
+
+    private void restartVayuApp(Context context) {
+        try {
+            android.content.Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+            if (launch != null) {
+                launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                context.startActivity(launch);
+            }
+            AndroidUtilities.runOnUIThread(() -> android.os.Process.killProcess(android.os.Process.myPid()), 150L);
+        } catch (Throwable t) {
+            Toast.makeText(context, "Please restart Vayu to apply", Toast.LENGTH_SHORT).show();
         }
     }
 

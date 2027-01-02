@@ -155,6 +155,7 @@
 -keep class com.barbarik.vayu.media.VayuVideoShapeClipper { *; }
 -keep class com.barbarik.vayu.format.VayuTimeFormatter { *; }
 -keep class com.barbarik.vayu.ui.VayuSettingsLinkRouter { *; }
+-keepnames class com.barbarik.** { *; }
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
