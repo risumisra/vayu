@@ -6719,7 +6719,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public MultiLayoutTypingAnimator botDraftTypingAnimator;
 
     private void setMessageContent(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
-        boolean widePostsEnabled = WidePosts.isEnabledFor(messageObject);
+        boolean widePostsEnabled = WidePosts.isEnabledFor(messageObject) || (com.barbarik.vayu.config.VayuConfig.isWiderChannelPostsEnabled() && messageObject != null && messageObject.messageOwner != null && !messageObject.isOutOwner() && DialogObject.isChatDialog(messageObject.getDialogId()) && MessagesController.getInstance(currentAccount).getChat(-messageObject.getDialogId()) != null && MessagesController.getInstance(currentAccount).getChat(-messageObject.getDialogId()).broadcast);
         boolean widePostsChanged = widePosts != widePostsEnabled;
         widePosts = widePostsEnabled;
         widePostsHideAuxiliaryActions = WidePosts.shouldHideAuxiliaryActions(messageObject);
@@ -13887,12 +13887,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     int wasAlpha = 255; // Theme.chat_roundVideoShadow.getAlpha();
                     Theme.chat_roundVideoShadow.setAlpha((int) (255 * (1f - getVideoTranscriptionProgress())));
                     Theme.chat_roundVideoShadow.setBounds((int) x, (int) y, (int) (x + photoImage.getImageWidth() + dp(6)), (int) (y + photoImage.getImageHeight() + dp(6)));
-                    Theme.chat_roundVideoShadow.draw(canvas);
+                    if (!com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                        Theme.chat_roundVideoShadow.draw(canvas);
+                    }
                     Theme.chat_roundVideoShadow.setAlpha(wasAlpha);
 
                     if (!photoImage.hasBitmapImage() || photoImage.getCurrentAlpha() != 1) {
                         Theme.chat_docBackPaint.setColor(getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_outBubble : Theme.key_chat_inBubble));
-                        canvas.drawCircle(photoImage.getCenterX(), photoImage.getCenterY(), photoImage.getImageWidth() / 2, Theme.chat_docBackPaint);
+                        if (com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                            com.barbarik.vayu.media.VayuVideoShapeClipper.drawStroke(canvas, photoImage.getCenterX(), photoImage.getCenterY(), photoImage.getImageWidth() / 2f, Theme.chat_docBackPaint);
+                        } else {
+                            canvas.drawCircle(photoImage.getCenterX(), photoImage.getCenterY(), photoImage.getImageWidth() / 2, Theme.chat_docBackPaint);
+                        }
                     }
                 }
                 drawMediaCheckBox = mediaCheckBox != null && (checkBoxVisible || mediaCheckBox.getProgress() != 0 || checkBoxAnimationInProgress) && currentMessagesGroup != null;
@@ -13930,6 +13936,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 final boolean pinchToZoomDrawing = delegate != null && delegate.getPinchToZoomHelper() != null && delegate.getPinchToZoomHelper().isInOverlayModeFor(this);
                 if (!pinchToZoomDrawing || fitPhotoImage) {
+                    int vayuShapeSave = -1;
+                    if (isRoundVideo && com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                        vayuShapeSave = canvas.save();
+                        com.barbarik.vayu.media.VayuVideoShapeClipper.clipCanvas(canvas, photoImage.getCenterX(), photoImage.getCenterY(), photoImage.getImageWidth() / 2f);
+                    }
                     float top = getY() + getPaddingTop() + photoImage.getImageY();
                     float bottom = top + photoImage.getImageHeight();
                     photoImageOutOfBounds = false;
@@ -13987,6 +13998,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             }
                         }
                         photoImage.setSkipUpdateFrame(skipFrameUpdate);
+                    }
+                    if (vayuShapeSave >= 0) {
+                        canvas.restoreToCount(vayuShapeSave);
                     }
                 }
                 if (isRoundVideo && currentMessageObject.isVoiceTranscriptionOpen() && pipFloat > 0) {
@@ -16589,9 +16603,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else if (current.isRepostPreview) {
             return LocaleController.formatSmallDateChat(message.messageOwner.date) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
         } else if (com.barbarik.vayu.ayu.AyuHistoryHook.isMessageDeleted(current.getDialogId(), current.getId())) {
+            String t = com.barbarik.vayu.format.VayuTimeFormatter.hasCustomTimestamp()
+                    ? com.barbarik.vayu.format.VayuTimeFormatter.formatMessageTimestamp(ApplicationLoader.applicationContext, message.messageOwner.date)
+                    : LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
             return new SpannableStringBuilder(com.barbarik.vayu.config.VayuConfig.getDeletedBadgeLabel())
                     .append(" ")
-                    .append(LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000));
+                    .append(t);
         } else if (edited) {
             boolean replaceEditedWithIcon = ExteraConfig.getReplaceEditedWithIcon();
             String editedLabel = com.barbarik.vayu.config.VayuConfig.getEditedBadgeLabel();
@@ -16605,9 +16622,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                 .append(LocaleController.formatDateAudio(editDate, true)) :
                         LocaleController.formatPmEditedDate(editDate);
             }
+            String t = com.barbarik.vayu.format.VayuTimeFormatter.hasCustomTimestamp()
+                    ? com.barbarik.vayu.format.VayuTimeFormatter.formatMessageTimestamp(ApplicationLoader.applicationContext, message.messageOwner.date)
+                    : LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
             return new SpannableStringBuilder(replaceEditedWithIcon ? ChatUtils.getEditedIcon() : editedLabel)
                     .append(" ")
-                    .append(LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000));
+                    .append(t);
         } else if (current.isSaved && current.messageOwner.fwd_from != null && (current.messageOwner.fwd_from.date != 0 || current.messageOwner.fwd_from.saved_date != 0)
                 // A widget keeps its time alone in Saved Messages: the pill over its corner stays short.
                 && !(MessageObject.getMedia(current.messageOwner) instanceof TLRPC.TL_messageMediaWidget)) {
@@ -16616,6 +16636,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 date = current.messageOwner.fwd_from.date;
             }
             return LocaleController.formatSeenDate(date);
+        }
+        if (com.barbarik.vayu.format.VayuTimeFormatter.hasCustomTimestamp()) {
+            return com.barbarik.vayu.format.VayuTimeFormatter.formatMessageTimestamp(ApplicationLoader.applicationContext, message.messageOwner.date);
         }
         return LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
     }

@@ -341,6 +341,19 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         cameraContainer.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
+                if (com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                    android.graphics.Path p = com.barbarik.vayu.media.VayuVideoShapeClipper.getActivePath(textureViewSize, textureViewSize);
+                    if (p != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        outline.setPath(p);
+                        return;
+                    }
+                    if (com.barbarik.vayu.config.VayuConfig.getVideoMessageShape() == com.barbarik.vayu.config.VayuConfig.VIDEO_SHAPE_ROUNDED_SQUARE) {
+                        outline.setRoundRect(0, 0, textureViewSize, textureViewSize, textureViewSize * 0.18f);
+                        return;
+                    }
+                    outline.setRect(0, 0, textureViewSize, textureViewSize);
+                    return;
+                }
                 outline.setOval(0, 0, textureViewSize, textureViewSize);
             }
         });

@@ -733,6 +733,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         checkSystemBarColors();
         ExteraConfig.loadConfig();
         handleIntent(getIntent(), false, savedInstanceState != null, false, null, true, true);
+        com.barbarik.vayu.updater.VayuUpdateCheckWorker.syncSchedule(this);
         try {
             String os1 = Build.DISPLAY;
             String os2 = Build.USER;
@@ -1738,6 +1739,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @SuppressLint("Range")
     private boolean handleIntent(Intent intent, boolean isNew, boolean restore, boolean fromPassword, Browser.Progress progress, boolean rebuildFragments, boolean openedTelegram) {
         if (GiftInfoBottomSheet.handleIntent(intent, progress)) {
+            return true;
+        }
+        if (intent != null && com.barbarik.vayu.ui.VayuSettingsLinkRouter.isVayuSettingsUri(intent.getData())) {
+            presentFragment(com.barbarik.vayu.ui.VayuSettingsLinkRouter.createTargetFragment(intent.getData()));
             return true;
         }
         if (UserSelectorBottomSheet.handleIntent(intent, progress)) {

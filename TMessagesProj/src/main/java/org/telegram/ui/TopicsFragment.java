@@ -2105,6 +2105,19 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             previewMenu[0].addView(deleteItem);
         }
 
+        if (com.barbarik.vayu.batch.VayuBatchDeleteHelper.canOfferDeleteAllMyMessages(currentAccount, -chatId)) {
+            ActionBarMenuSubItem batchDelItem = new ActionBarMenuSubItem(getParentActivity(), false, true);
+            batchDelItem.setTextAndIcon("Delete All My Messages", R.drawable.msg_delete);
+            batchDelItem.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
+            batchDelItem.setMinimumWidth(160);
+            final int targetTopicId = topic.id;
+            batchDelItem.setOnClickListener(e -> {
+                finishPreviewFragment();
+                com.barbarik.vayu.batch.VayuBatchDeleteHelper.promptAndDeleteAllMyMessages(getParentActivity(), currentAccount, -chatId, targetTopicId);
+            });
+            previewMenu[0].addView(batchDelItem);
+        }
+
         boolean mono = getMessagesController().isMonoForum(-chatId);
 
         prepareBlurBitmap();

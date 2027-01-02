@@ -188,7 +188,7 @@ public final class VayuUpdater {
         }
     }
 
-    private static boolean isReleaseNewer(String tag, String notes, long installedCode) {
+    public static boolean isReleaseNewer(String tag, String notes, long installedCode) {
         Matcher m = VERSION_CODE_PATTERN.matcher(notes == null ? "" : notes);
         if (m.find() && installedCode > 0) {
             try {

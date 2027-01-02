@@ -148,6 +148,13 @@
 -keep class com.barbarik.vayu.stats.VayuStatsClient { public static void reportIfDue(android.content.Context); }
 -keep class com.barbarik.vayu.push.VayuPushRelay { *; }
 -keep class com.barbarik.vayu.crash.VayuCrashReporter { *; }
+-keep class com.barbarik.vayu.updater.VayuUpdateCheckWorker { public <init>(android.content.Context, androidx.work.WorkerParameters); *; }
+-keep class com.barbarik.vayu.transcribe.VayuLocalTranscriber { *; }
+-keep class com.barbarik.vayu.batch.VayuBatchDeleteHelper { *; }
+-keep class com.barbarik.vayu.media.VayuMediaShortcuts { *; }
+-keep class com.barbarik.vayu.media.VayuVideoShapeClipper { *; }
+-keep class com.barbarik.vayu.format.VayuTimeFormatter { *; }
+-keep class com.barbarik.vayu.ui.VayuSettingsLinkRouter { *; }
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }

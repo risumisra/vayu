@@ -4430,7 +4430,8 @@ public class ChatActivity extends BaseFragment implements
                         TLRPC.Dialog vayuDialog = getMessagesController().dialogs_dict.get(getDialogId());
                         int vayuUnread = vayuDialog != null ? vayuDialog.unread_count : 0;
                         String vayuTitle = currentChat != null ? currentChat.title : (currentUser != null ? UserObject.getUserName(currentUser) : "Chat");
-                        com.barbarik.vayu.ui.VayuChatMenu.showToolsDialog(getParentActivity(), currentAccount, getDialogId(), vayuTitle, vayuUnread, messages);
+                        int vayuTopicId = isTopic ? (int) threadMessageId : 0;
+                        com.barbarik.vayu.ui.VayuChatMenu.showToolsDialog(getParentActivity(), currentAccount, getDialogId(), vayuTopicId, vayuTitle, vayuUnread, messages);
                     }
                 } else if (id == mute) {
                     toggleMute(false);
@@ -35735,7 +35736,7 @@ public class ChatActivity extends BaseFragment implements
             businessLinksEmptyView = new BusinessLinksEmptyView(getContext(), this, businessLink, getResourceProvider());
             businessLinksEmptyView.setBackground(Theme.createServiceDrawable(AndroidUtilities.dp(24), businessLinksEmptyView, contentView, getThemedPaint(Theme.key_paint_chatActionBackground)));
             emptyViewContainer.addView(businessLinksEmptyView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-        } else if (preloadedGreetingsSticker != null && currentUser != null && !userBlocked || userInfo != null && getDialogId() != getUserConfig().getClientUserId() && (userInfo.contact_require_premium && !getUserConfig().isPremium() || userInfo.send_paid_messages_stars > StarsController.getInstance(currentAccount).getBalance().amount)) {
+        } else if (!com.barbarik.vayu.config.VayuConfig.isHideGreetingStickersEnabled() && (preloadedGreetingsSticker != null && currentUser != null && !userBlocked || userInfo != null && getDialogId() != getUserConfig().getClientUserId() && (userInfo.contact_require_premium && !getUserConfig().isPremium() || userInfo.send_paid_messages_stars > StarsController.getInstance(currentAccount).getBalance().amount))) {
             greetingsViewContainer = new ChatGreetingsView(getContext(), currentUser, currentAccount, preloadedGreetingsSticker, themeDelegate) {
                 @Override
                 protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -35784,7 +35785,7 @@ public class ChatActivity extends BaseFragment implements
                 } else if (chatMode != MODE_SUGGESTIONS && (currentUser == null || currentUser.self || currentUser.deleted || userBlocked)) {
                     emptyMessage = LocaleController.getString(R.string.NoMessages);
                 }
-                if (emptyMessage == null) {
+                if (emptyMessage == null && !com.barbarik.vayu.config.VayuConfig.isHideGreetingStickersEnabled()) {
                     greetingsViewContainer = new ChatGreetingsView(getContext(), currentUser, currentAccount, preloadedGreetingsSticker, themeDelegate) {
                         @Override
                         protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -36755,6 +36756,84 @@ public class ChatActivity extends BaseFragment implements
             case 9910: {
                 if (getParentActivity() != null && selectedObject != null) {
                     com.barbarik.vayu.ayu.QuietTtlSaver.saveQuietly(getParentActivity(), currentAccount, selectedObject);
+                }
+                selectedObject = null;
+                selectedObjectGroup = null;
+                selectedObjectToEditCaption = null;
+                break;
+            }
+            case 9911: {
+                if (getParentActivity() != null && selectedObject != null) {
+                    com.barbarik.vayu.media.VayuMediaShortcuts.copyPhotoToClipboard(getParentActivity(), selectedObject);
+                }
+                selectedObject = null;
+                selectedObjectGroup = null;
+                selectedObjectToEditCaption = null;
+                break;
+            }
+            case 9912: {
+                if (getParentActivity() != null && selectedObject != null) {
+                    com.barbarik.vayu.media.VayuMediaShortcuts.quickSavePhoto(getParentActivity(), selectedObject);
+                }
+                selectedObject = null;
+                selectedObjectGroup = null;
+                selectedObjectToEditCaption = null;
+                break;
+            }
+            case 9913: {
+                if (getParentActivity() != null && selectedObject != null) {
+                    com.barbarik.vayu.media.VayuMediaShortcuts.saveStickerAsPng(getParentActivity(), selectedObject);
+                }
+                selectedObject = null;
+                selectedObjectGroup = null;
+                selectedObjectToEditCaption = null;
+                break;
+            }
+            case 9914: {
+                final MessageObject targetMsg = selectedObject;
+                if (getParentActivity() != null && targetMsg != null) {
+                    Toast.makeText(getParentActivity(), "Transcribing locally...", Toast.LENGTH_SHORT).show();
+                    com.barbarik.vayu.transcribe.VayuLocalTranscriber.transcribe(getParentActivity(), targetMsg, new com.barbarik.vayu.transcribe.VayuLocalTranscriber.Callback() {
+                        @Override
+                        public void onResult(String text) {
+                            if (targetMsg.messageOwner != null) {
+                                targetMsg.messageOwner.voiceTranscription = text;
+                                targetMsg.messageOwner.voiceTranscriptionOpen = true;
+                                targetMsg.messageOwner.voiceTranscriptionFinal = true;
+                                getMessagesStorage().updateMessageVoiceTranscription(targetMsg.getDialogId(), targetMsg.getId(), text, targetMsg.messageOwner);
+                            }
+                            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, targetMsg, 0L, text, true, true);
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (getParentActivity() != null) {
+                                Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    });
+                }
+                selectedObject = null;
+                selectedObjectGroup = null;
+                selectedObjectToEditCaption = null;
+                break;
+            }
+            case 9915: {
+                final MessageObject targetMsg = selectedObject;
+                if (getParentActivity() != null && targetMsg != null) {
+                    String tx = targetMsg.messageOwner != null ? targetMsg.messageOwner.voiceTranscription : null;
+                    if (TextUtils.isEmpty(tx)) {
+                        tx = com.barbarik.vayu.transcribe.VayuLocalTranscriber.getCachedTranscript(getParentActivity(), targetMsg.getDialogId(), targetMsg.getId());
+                    }
+                    if (!TextUtils.isEmpty(tx)) {
+                        com.barbarik.vayu.transcribe.VayuLocalTranscriber.showTranscriptionActionsDialog(getParentActivity(), targetMsg, tx, (msg, q) -> {
+                            replyingQuote = ReplyQuote.from(msg, q, 0);
+                            showFieldPanelForReply(msg);
+                            if (chatActivityEnterView != null) {
+                                chatActivityEnterView.openKeyboard();
+                            }
+                        });
+                    }
                 }
                 selectedObject = null;
                 selectedObjectGroup = null;
@@ -49916,6 +49995,22 @@ public class ChatActivity extends BaseFragment implements
                         options.add(9910);
                         icons.add(R.drawable.msg_download);
                     }
+                    if (selectedObject.isVoice() || selectedObject.isRoundVideo()) {
+                        String vayuExistingTx = selectedObject.messageOwner != null ? selectedObject.messageOwner.voiceTranscription : null;
+                        if (TextUtils.isEmpty(vayuExistingTx) && getParentActivity() != null) {
+                            vayuExistingTx = com.barbarik.vayu.transcribe.VayuLocalTranscriber.getCachedTranscript(getParentActivity(), selectedObject.getDialogId(), selectedObject.getId());
+                        }
+                        if (!TextUtils.isEmpty(vayuExistingTx)) {
+                            items.add("Quote / Copy Transcription");
+                            options.add(9915);
+                            icons.add(R.drawable.menu_reply);
+                        }
+                        if (com.barbarik.vayu.config.VayuConfig.isLocalTranscriptionFallbackEnabled()) {
+                            items.add("Transcribe Locally");
+                            options.add(9914);
+                            icons.add(R.drawable.msg_info);
+                        }
+                    }
                     if (chatMode != MODE_SCHEDULED) {
 
                         if (selectedObject.type == MessageObject.TYPE_POLL && !noforwardsOrPaidMedia) {
@@ -50000,6 +50095,22 @@ public class ChatActivity extends BaseFragment implements
                         options.add(9910);
                         icons.add(R.drawable.msg_download);
                     }
+                    if (selectedObject.isVoice() || selectedObject.isRoundVideo()) {
+                        String vayuExistingTx = selectedObject.messageOwner != null ? selectedObject.messageOwner.voiceTranscription : null;
+                        if (TextUtils.isEmpty(vayuExistingTx) && getParentActivity() != null) {
+                            vayuExistingTx = com.barbarik.vayu.transcribe.VayuLocalTranscriber.getCachedTranscript(getParentActivity(), selectedObject.getDialogId(), selectedObject.getId());
+                        }
+                        if (!TextUtils.isEmpty(vayuExistingTx)) {
+                            items.add("Quote / Copy Transcription");
+                            options.add(9915);
+                            icons.add(R.drawable.menu_reply);
+                        }
+                        if (com.barbarik.vayu.config.VayuConfig.isLocalTranscriptionFallbackEnabled()) {
+                            items.add("Transcribe Locally");
+                            options.add(9914);
+                            icons.add(R.drawable.msg_info);
+                        }
+                    }
                     if (!selectedObject.needDrawBluredPreview() && selectedObject.getDocument() != null && ExteraConfig.getShowClearButton()) {
                         items.add(LocaleController.getString(R.string.Clear));
                         options.add(OPTION_CLEAR_FROM_CACHE);
@@ -50043,6 +50154,16 @@ public class ChatActivity extends BaseFragment implements
                                     items.add(LocaleController.getString(R.string.CopyPhoto));
                                     options.add(OPTION_COPY_PHOTO);
                                     icons.add(R.drawable.msg_copy_photo);
+                                }
+                                if (com.barbarik.vayu.config.VayuConfig.isQuickPhotoShortcutsEnabled() && (!com.barbarik.vayu.media.VayuMediaShortcuts.isTtlMedia(selectedObject) || com.barbarik.vayu.config.VayuConfig.isQuietViewOnceEnabled())) {
+                                    if (!ExteraConfig.getShowCopyPhotoButton()) {
+                                        items.add("Copy Photo");
+                                        options.add(9911);
+                                        icons.add(R.drawable.msg_copy_photo);
+                                    }
+                                    items.add("Quick Save");
+                                    options.add(9912);
+                                    icons.add(R.drawable.msg_download);
                                 }
                             }
                         }
@@ -50120,6 +50241,11 @@ public class ChatActivity extends BaseFragment implements
                             items.add(LocaleController.getString(R.string.DeleteFromFavorites));
                             options.add(OPTION_DELETE_STICKER_FROM_FAVORITES);
                             icons.add(R.drawable.msg_unfave);
+                        }
+                        if (com.barbarik.vayu.config.VayuConfig.isQuickStickerShortcutsEnabled()) {
+                            items.add("Save Sticker as PNG");
+                            options.add(9913);
+                            icons.add(R.drawable.msg_download);
                         }
                         if (ChatUtils.getInstance().canSaveSticker(selectedObject)) {
                             items.add(LocaleController.getString(R.string.SaveToGallery));

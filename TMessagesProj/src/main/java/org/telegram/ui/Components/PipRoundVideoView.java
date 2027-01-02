@@ -177,11 +177,17 @@ public class PipRoundVideoView implements NotificationCenter.NotificationCenterD
                 if (Theme.chat_roundVideoShadow != null/* && aspectRatioFrameLayout.isDrawingReady()*/) {
                     Theme.chat_roundVideoShadow.setAlpha((int) (getAlpha() * 255));
                     Theme.chat_roundVideoShadow.setBounds(AndroidUtilities.dp(1), AndroidUtilities.dp(2), AndroidUtilities.dp(125), AndroidUtilities.dp(125));
-                    Theme.chat_roundVideoShadow.draw(canvas);
+                    if (!com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                        Theme.chat_roundVideoShadow.draw(canvas);
+                    }
 
                     Theme.chat_docBackPaint.setColor(Theme.getColor(Theme.key_chat_inBubble));
                     Theme.chat_docBackPaint.setAlpha((int) (getAlpha() * 255));
-                    canvas.drawCircle(AndroidUtilities.dp(3 + 60), AndroidUtilities.dp(3 + 60), AndroidUtilities.dp(59.5f), Theme.chat_docBackPaint);
+                    if (com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                        com.barbarik.vayu.media.VayuVideoShapeClipper.drawStroke(canvas, AndroidUtilities.dp(3 + 60), AndroidUtilities.dp(3 + 60), AndroidUtilities.dp(59.5f), Theme.chat_docBackPaint);
+                    } else {
+                        canvas.drawCircle(AndroidUtilities.dp(3 + 60), AndroidUtilities.dp(3 + 60), AndroidUtilities.dp(59.5f), Theme.chat_docBackPaint);
+                    }
                 }
             }
         };
@@ -193,7 +199,18 @@ public class PipRoundVideoView implements NotificationCenter.NotificationCenterD
         aspectRatioFrameLayout = new AspectRatioFrameLayout(activity) {
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                int save = -1;
+                if (com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                    android.graphics.Path p = com.barbarik.vayu.media.VayuVideoShapeClipper.getActivePath(getMeasuredWidth(), getMeasuredHeight());
+                    if (p != null) {
+                        save = canvas.save();
+                        canvas.clipPath(p);
+                    }
+                }
                 boolean result = super.drawChild(canvas, child, drawingTime);
+                if (save >= 0) {
+                    canvas.restoreToCount(save);
+                }
                 if (child == textureView) {
                     MessageObject currentMessageObject = MediaController.getInstance().getPlayingMessageObject();
                     if (currentMessageObject != null) {
@@ -207,6 +224,19 @@ public class PipRoundVideoView implements NotificationCenter.NotificationCenterD
         aspectRatioFrameLayout.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
+                if (com.barbarik.vayu.media.VayuVideoShapeClipper.isCustomShapeActive()) {
+                    android.graphics.Path p = com.barbarik.vayu.media.VayuVideoShapeClipper.getActivePath(AndroidUtilities.dp(120), AndroidUtilities.dp(120));
+                    if (p != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        outline.setPath(p);
+                        return;
+                    }
+                    if (com.barbarik.vayu.config.VayuConfig.getVideoMessageShape() == com.barbarik.vayu.config.VayuConfig.VIDEO_SHAPE_ROUNDED_SQUARE) {
+                        outline.setRoundRect(0, 0, AndroidUtilities.dp(120), AndroidUtilities.dp(120), AndroidUtilities.dp(22));
+                        return;
+                    }
+                    outline.setRect(0, 0, AndroidUtilities.dp(120), AndroidUtilities.dp(120));
+                    return;
+                }
                 outline.setOval(0, 0, AndroidUtilities.dp(120), AndroidUtilities.dp(120));
             }
         });

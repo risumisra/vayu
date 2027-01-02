@@ -666,4 +666,163 @@ public final class VayuConfig {
     public static void setCrashReportsEnabled(boolean enabled) {
         getPrefs().edit().putBoolean("crash_reports_enabled", enabled).apply();
     }
+
+    public static final int TRANSFER_BOOST_OFF = 0;
+    public static final int TRANSFER_BOOST_FAST = 1;
+    public static final int TRANSFER_BOOST_EXTREME = 2;
+
+    public static int getTransferSpeedBoost() {
+        return getPrefs().getInt("transfer_speed_boost", TRANSFER_BOOST_OFF);
+    }
+
+    public static void setTransferSpeedBoost(int mode) {
+        int clamped = Math.max(TRANSFER_BOOST_OFF, Math.min(TRANSFER_BOOST_EXTREME, mode));
+        getPrefs().edit().putInt("transfer_speed_boost", clamped).apply();
+    }
+
+    public static String getTransferSpeedBoostLabel(int mode) {
+        if (mode == TRANSFER_BOOST_FAST) {
+            return "Fast (4 Connections)";
+        }
+        if (mode == TRANSFER_BOOST_EXTREME) {
+            return "Extreme (8 Connections)";
+        }
+        return "Off (Default)";
+    }
+
+    public static final int VIDEO_SHAPE_CIRCLE = 0;
+    public static final int VIDEO_SHAPE_SQUIRCLE = 1;
+    public static final int VIDEO_SHAPE_ROUNDED_SQUARE = 2;
+    public static final int VIDEO_SHAPE_HEXAGON = 3;
+    public static final int VIDEO_SHAPE_OCTAGON = 4;
+    public static final int VIDEO_SHAPE_DIAMOND = 5;
+
+    public static int getVideoMessageShape() {
+        return getPrefs().getInt("video_message_shape", VIDEO_SHAPE_CIRCLE);
+    }
+
+    public static void setVideoMessageShape(int shape) {
+        int clamped = Math.max(VIDEO_SHAPE_CIRCLE, Math.min(VIDEO_SHAPE_DIAMOND, shape));
+        getPrefs().edit().putInt("video_message_shape", clamped).apply();
+    }
+
+    public static String getVideoMessageShapeLabel(int shape) {
+        switch (shape) {
+            case VIDEO_SHAPE_SQUIRCLE:
+                return "Squircle";
+            case VIDEO_SHAPE_ROUNDED_SQUARE:
+                return "Rounded Square";
+            case VIDEO_SHAPE_HEXAGON:
+                return "Hexagon";
+            case VIDEO_SHAPE_OCTAGON:
+                return "Octagon";
+            case VIDEO_SHAPE_DIAMOND:
+                return "Diamond";
+            default:
+                return "Circle (Default)";
+        }
+    }
+
+    public static boolean isQuickPhotoShortcutsEnabled() {
+        return getPrefs().getBoolean("quick_photo_shortcuts_enabled", true);
+    }
+
+    public static void setQuickPhotoShortcutsEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("quick_photo_shortcuts_enabled", enabled).apply();
+    }
+
+    public static boolean isQuickStickerShortcutsEnabled() {
+        return getPrefs().getBoolean("quick_sticker_shortcuts_enabled", true);
+    }
+
+    public static void setQuickStickerShortcutsEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("quick_sticker_shortcuts_enabled", enabled).apply();
+    }
+
+    public static boolean isQuickGalleryBarEnabled() {
+        return getPrefs().getBoolean("quick_gallery_bar_enabled", true);
+    }
+
+    public static void setQuickGalleryBarEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("quick_gallery_bar_enabled", enabled).apply();
+    }
+
+    public static boolean isLocalTranscriptionFallbackEnabled() {
+        return getPrefs().getBoolean("local_transcription_fallback_enabled", true);
+    }
+
+    public static void setLocalTranscriptionFallbackEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("local_transcription_fallback_enabled", enabled).apply();
+    }
+
+    public static boolean isHideGreetingStickersEnabled() {
+        return getPrefs().getBoolean("hide_greeting_stickers_enabled", false);
+    }
+
+    public static void setHideGreetingStickersEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("hide_greeting_stickers_enabled", enabled).apply();
+    }
+
+    public static final int TIME_FORMAT_SYSTEM = 0;
+    public static final int TIME_FORMAT_12H = 1;
+    public static final int TIME_FORMAT_24H = 2;
+
+    public static boolean isShowTimestampSecondsEnabled() {
+        return getPrefs().getBoolean("show_timestamp_seconds_enabled", false);
+    }
+
+    public static void setShowTimestampSecondsEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("show_timestamp_seconds_enabled", enabled).apply();
+    }
+
+    public static int getTimestampHourFormat() {
+        return getPrefs().getInt("timestamp_hour_format", TIME_FORMAT_SYSTEM);
+    }
+
+    public static void setTimestampHourFormat(int format) {
+        int clamped = Math.max(TIME_FORMAT_SYSTEM, Math.min(TIME_FORMAT_24H, format));
+        getPrefs().edit().putInt("timestamp_hour_format", clamped).apply();
+    }
+
+    public static String getTimestampHourFormatLabel(int format) {
+        if (format == TIME_FORMAT_12H) {
+            return "12-Hour";
+        }
+        if (format == TIME_FORMAT_24H) {
+            return "24-Hour";
+        }
+        return "System Default";
+    }
+
+    public static boolean isShowDateOnBubblesEnabled() {
+        return getPrefs().getBoolean("show_date_on_bubbles_enabled", false);
+    }
+
+    public static void setShowDateOnBubblesEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("show_date_on_bubbles_enabled", enabled).apply();
+    }
+
+    public static boolean isWiderChannelPostsEnabled() {
+        return getPrefs().getBoolean("wider_channel_posts_enabled", false);
+    }
+
+    public static void setWiderChannelPostsEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("wider_channel_posts_enabled", enabled).apply();
+    }
+
+    public static boolean isBackgroundUpdateChecksEnabled() {
+        return getPrefs().getBoolean("background_update_checks_enabled", true);
+    }
+
+    public static void setBackgroundUpdateChecksEnabled(boolean enabled) {
+        getPrefs().edit().putBoolean("background_update_checks_enabled", enabled).apply();
+    }
+
+    public static long getLastNotifiedUpdateCode() {
+        return getPrefs().getLong("last_notified_update_code", 0L);
+    }
+
+    public static void setLastNotifiedUpdateCode(long versionCode) {
+        getPrefs().edit().putLong("last_notified_update_code", versionCode).apply();
+    }
 }

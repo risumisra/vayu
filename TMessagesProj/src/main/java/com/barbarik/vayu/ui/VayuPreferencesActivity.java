@@ -19,11 +19,13 @@ import com.barbarik.vayu.analytics.ChatAnalyticsSheet;
 import com.barbarik.vayu.ayu.AyuFilter;
 import com.barbarik.vayu.config.VayuConfig;
 import com.barbarik.vayu.data.VayuDatabase;
+import com.barbarik.vayu.format.VayuTimeFormatter;
 import com.barbarik.vayu.ghost.LastSeenController;
 import com.barbarik.vayu.ghost.ReadReceiptEngine;
 import com.barbarik.vayu.panic.PanicController;
 import com.barbarik.vayu.push.VayuPushRelay;
 import com.barbarik.vayu.theme.VayuThemes;
+import com.barbarik.vayu.updater.VayuUpdateCheckWorker;
 import com.barbarik.vayu.updater.VayuUpdater;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.appicons.ui.AppIconsActivity;
@@ -120,6 +122,33 @@ public final class VayuPreferencesActivity extends BaseFragment {
     private static final int ID_TEST_PUSH = 55;
     private static final int ID_KEEP_ALIVE = 56;
     private static final int ID_CRASH_REPORTS = 57;
+    private static final int ID_TRANSFER_BOOST = 58;
+    private static final int ID_VIDEO_SHAPE = 59;
+    private static final int ID_QUICK_PHOTO_SHORTCUTS = 60;
+    private static final int ID_QUICK_STICKER_SHORTCUTS = 61;
+    private static final int ID_QUICK_GALLERY_BAR = 62;
+    private static final int ID_LOCAL_TRANSCRIPTION = 63;
+    private static final int ID_HIDE_GREETING_STICKERS = 64;
+    private static final int ID_TIMESTAMP_SECONDS = 65;
+    private static final int ID_TIMESTAMP_FORMAT = 66;
+    private static final int ID_TIMESTAMP_DATE = 67;
+    private static final int ID_WIDER_CHANNEL_POSTS = 68;
+    private static final int ID_BG_UPDATE_CHECKS = 69;
+
+    private final String initialSection;
+    private final String initialKey;
+    private int highlightedPosition = -1;
+    private boolean consumedDeepLink = false;
+
+    public VayuPreferencesActivity() {
+        this(null, null);
+    }
+
+    public VayuPreferencesActivity(String section, String key) {
+        super();
+        this.initialSection = section;
+        this.initialKey = key;
+    }
 
     private static final class Row {
         final int id;
@@ -128,14 +157,107 @@ public final class VayuPreferencesActivity extends BaseFragment {
         final String value;
         final boolean checked;
         final boolean divider;
+        final String linkSection;
+        final String linkKey;
 
         Row(int id, int type, String title, String value, boolean checked, boolean divider) {
+            this(id, type, title, value, checked, divider, sectionForId(id), keyForId(id));
+        }
+
+        Row(int id, int type, String title, String value, boolean checked, boolean divider, String linkSection, String linkKey) {
             this.id = id;
             this.type = type;
             this.title = title;
             this.value = value;
             this.checked = checked;
             this.divider = divider;
+            this.linkSection = linkSection;
+            this.linkKey = linkKey;
+        }
+    }
+
+    private static String sectionForId(int id) {
+        switch (id) {
+            case ID_READ_MODE:
+            case ID_STAY_OFFLINE:
+            case ID_PULSE_ONLINE:
+            case ID_HIDE_TYPING:
+            case ID_HIDE_STORIES:
+            case ID_KEEP_DELETED:
+            case ID_KEEP_EDITED:
+            case ID_CHAT_LOCK_SCREEN:
+            case ID_GUARDED_CHATS:
+            case ID_PANIC_AVATAR:
+            case ID_PANIC_SHAKE:
+            case ID_PANIC_BAR:
+            case ID_PANIC_ACTION:
+                return "privacy";
+            case ID_TRANSFER_BOOST:
+                return "media";
+            case ID_QUICK_PHOTO_SHORTCUTS:
+            case ID_QUICK_STICKER_SHORTCUTS:
+            case ID_QUICK_GALLERY_BAR:
+            case ID_LOCAL_TRANSCRIPTION:
+            case ID_HIDE_GREETING_STICKERS:
+            case ID_PLAIN_NAMES:
+            case ID_PLAIN_MESSAGES:
+                return "chats";
+            case ID_VIDEO_SHAPE:
+            case ID_TIMESTAMP_SECONDS:
+            case ID_TIMESTAMP_FORMAT:
+            case ID_TIMESTAMP_DATE:
+            case ID_WIDER_CHANNEL_POSTS:
+            case ID_THEME_MODE:
+            case ID_ACCENT:
+            case ID_SHOW_BOTTOM_TAB_LABELS:
+            case ID_SHOW_CONTACTS_TAB:
+            case ID_SEND_FLY:
+            case ID_APP_ICONS:
+                return "appearance";
+            case ID_INSTANT_PUSH:
+            case ID_PUSH_STATUS:
+            case ID_TEST_PUSH:
+            case ID_KEEP_ALIVE:
+                return "notifications";
+            case ID_CHECK_UPDATE:
+            case ID_SILENT_UPDATE:
+            case ID_BG_UPDATE_CHECKS:
+                return "updates";
+            default:
+                return "general";
+        }
+    }
+
+    private static String keyForId(int id) {
+        switch (id) {
+            case ID_READ_MODE: return "read_mode";
+            case ID_STAY_OFFLINE: return "stay_offline";
+            case ID_PULSE_ONLINE: return "pulse_online";
+            case ID_HIDE_TYPING: return "hide_typing";
+            case ID_HIDE_STORIES: return "hide_stories";
+            case ID_KEEP_DELETED: return "keep_deleted";
+            case ID_KEEP_EDITED: return "keep_edited";
+            case ID_CHAT_LOCK_SCREEN: return "chat_lock";
+            case ID_GUARDED_CHATS: return "guarded_chats";
+            case ID_PANIC_ACTION: return "panic_mode";
+            case ID_TRANSFER_BOOST: return "transfer_boost";
+            case ID_VIDEO_SHAPE: return "video_shape";
+            case ID_QUICK_PHOTO_SHORTCUTS: return "quick_photo_shortcuts";
+            case ID_QUICK_STICKER_SHORTCUTS: return "quick_sticker_shortcuts";
+            case ID_QUICK_GALLERY_BAR: return "quick_gallery_bar";
+            case ID_LOCAL_TRANSCRIPTION: return "local_transcription";
+            case ID_HIDE_GREETING_STICKERS: return "hide_greeting_stickers";
+            case ID_TIMESTAMP_SECONDS: return "timestamp_seconds";
+            case ID_TIMESTAMP_FORMAT: return "timestamp_format";
+            case ID_TIMESTAMP_DATE: return "timestamp_date";
+            case ID_WIDER_CHANNEL_POSTS: return "wider_channels";
+            case ID_THEME_MODE: return "theme_mode";
+            case ID_ACCENT: return "accent";
+            case ID_SHOW_BOTTOM_TAB_LABELS: return "bottom_pill";
+            case ID_INSTANT_PUSH: return "instant_push";
+            case ID_CHECK_UPDATE: return "check_update";
+            case ID_BG_UPDATE_CHECKS: return "bg_update_checks";
+            default: return "";
         }
     }
 
@@ -172,6 +294,23 @@ public final class VayuPreferencesActivity extends BaseFragment {
             }
             handleClick(context, view, rows.get(position));
         });
+        listView.setOnItemLongClickListener((view, position) -> {
+            if (position < 0 || position >= rows.size()) {
+                return false;
+            }
+            Row row = rows.get(position);
+            if (row.type == TYPE_SHADOW || row.type == TYPE_INFO) {
+                return false;
+            }
+            String section = row.linkSection;
+            String key = row.linkKey;
+            if (row.type == TYPE_HEADER && row.title != null) {
+                section = row.title.toLowerCase(java.util.Locale.US).replaceAll("[^a-z0-9]+", "_");
+                key = "";
+            }
+            VayuSettingsLinkRouter.copyLink(context, section, key);
+            return true;
+        });
         root.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -191,8 +330,65 @@ public final class VayuPreferencesActivity extends BaseFragment {
         }
 
         rebuildRows();
+        scrollToDeepLinkIfNeeded();
         fragmentView = root;
         return fragmentView;
+    }
+
+    private void scrollToDeepLinkIfNeeded() {
+        if (consumedDeepLink || listView == null) {
+            return;
+        }
+        if ((initialKey == null || initialKey.isEmpty()) && (initialSection == null || initialSection.isEmpty())) {
+            return;
+        }
+        int targetPos = -1;
+        if (initialKey != null && !initialKey.isEmpty()) {
+            for (int i = 0; i < rows.size(); i++) {
+                if (initialKey.equalsIgnoreCase(rows.get(i).linkKey)) {
+                    targetPos = i;
+                    break;
+                }
+            }
+        }
+        if (targetPos < 0 && initialSection != null && !initialSection.isEmpty()) {
+            for (int i = 0; i < rows.size(); i++) {
+                Row r = rows.get(i);
+                if (initialSection.equalsIgnoreCase(r.linkSection) && r.id != 0) {
+                    targetPos = i;
+                    break;
+                }
+            }
+            if (targetPos < 0) {
+                for (int i = 0; i < rows.size(); i++) {
+                    Row r = rows.get(i);
+                    if (r.type == TYPE_HEADER && r.title != null && r.title.toLowerCase(java.util.Locale.US).contains(initialSection.toLowerCase(java.util.Locale.US))) {
+                        targetPos = i;
+                        break;
+                    }
+                }
+            }
+        }
+        if (targetPos >= 0) {
+            consumedDeepLink = true;
+            final int pos = targetPos;
+            highlightedPosition = pos;
+            listView.post(() -> {
+                LinearLayoutManager lm = (LinearLayoutManager) listView.getLayoutManager();
+                if (lm != null) {
+                    lm.scrollToPositionWithOffset(pos, AndroidUtilities.dp(80));
+                }
+                if (adapter != null) {
+                    adapter.notifyItemChanged(pos);
+                }
+                listView.postDelayed(() -> {
+                    highlightedPosition = -1;
+                    if (adapter != null) {
+                        adapter.notifyItemChanged(pos);
+                    }
+                }, 1400L);
+            });
+        }
     }
 
     @Override
@@ -259,9 +455,18 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(0, TYPE_HEADER, "Productivity", null, false, false));
         rows.add(new Row(ID_RICH_FORMATTING, TYPE_CHECK, "Rich Formatting Without Premium", null, VayuConfig.isRichMarkdownFormattingEnabled(), true));
         rows.add(new Row(ID_VAYU_CUSTOM_EMOJIS, TYPE_CHECK, "Vayu Custom Emojis", null, VayuConfig.isVayuCustomEmojisEnabled(), true));
-        rows.add(new Row(ID_ANALYTICS, TYPE_SETTINGS, "Offline Chat Analytics", "Local SQLite", false, true));
+        rows.add(new Row(ID_LOCAL_TRANSCRIPTION, TYPE_CHECK, "On-Device Transcription Fallback", null, VayuConfig.isLocalTranscriptionFallbackEnabled(), true));
+        rows.add(new Row(ID_ANALYTICS, TYPE_SETTINGS, "Offline Chat Analytics", "Local only", false, true));
         rows.add(new Row(ID_MEMORY_EVICTION, TYPE_CHECK, "Idle Chat Memory Eviction", null, VayuConfig.isMemoryEvictionEnabled(), false));
-        rows.add(new Row(0, TYPE_INFO, "Use custom emojis inline in chats and profiles without Premium. Animated for Vayu users; standard emoji fallback on official Telegram.", null, false, false));
+        rows.add(new Row(0, TYPE_INFO, "Use custom emojis inline in chats and profiles without Premium. On-device transcription runs locally on Android 13+ when Telegram's built-in transcription is unavailable.", null, false, false));
+
+        rows.add(new Row(0, TYPE_HEADER, "Chats & Media Shortcuts", null, false, false));
+        rows.add(new Row(ID_TRANSFER_BOOST, TYPE_SETTINGS, "Transfer Speed Boost", VayuConfig.getTransferSpeedBoostLabel(VayuConfig.getTransferSpeedBoost()), false, true));
+        rows.add(new Row(ID_QUICK_PHOTO_SHORTCUTS, TYPE_CHECK, "Quick Photo Shortcuts", null, VayuConfig.isQuickPhotoShortcutsEnabled(), true));
+        rows.add(new Row(ID_QUICK_STICKER_SHORTCUTS, TYPE_CHECK, "Quick Sticker Shortcuts", null, VayuConfig.isQuickStickerShortcutsEnabled(), true));
+        rows.add(new Row(ID_QUICK_GALLERY_BAR, TYPE_CHECK, "Quick Gallery & Sticker Bar", null, VayuConfig.isQuickGalleryBarEnabled(), true));
+        rows.add(new Row(ID_HIDE_GREETING_STICKERS, TYPE_CHECK, "Hide Greeting Stickers", null, VayuConfig.isHideGreetingStickersEnabled(), false));
+        rows.add(new Row(0, TYPE_INFO, "Long-press any setting row or heading to copy a shareable tg://vayu_settings link. Transfer Speed Boost falls back safely if rate limited.", null, false, false));
 
         rows.add(new Row(0, TYPE_HEADER, "Appearance", null, false, false));
         if (PluginsController.isPluginEngineSupported()) {
@@ -269,6 +474,11 @@ public final class VayuPreferencesActivity extends BaseFragment {
         }
         rows.add(new Row(ID_THEME_MODE, TYPE_SETTINGS, "Theme Mode", VayuThemes.getThemeModeLabel(VayuConfig.getThemeMode()), false, true));
         rows.add(new Row(ID_ACCENT, TYPE_SETTINGS, "Theme Accent Preset", VayuThemes.getAccentLabel(VayuConfig.getThemeAccentPreset()), false, true));
+        rows.add(new Row(ID_VIDEO_SHAPE, TYPE_SETTINGS, "Video Message Shape", VayuConfig.getVideoMessageShapeLabel(VayuConfig.getVideoMessageShape()), false, true));
+        rows.add(new Row(ID_WIDER_CHANNEL_POSTS, TYPE_CHECK, "Wider Channel Posts", null, VayuConfig.isWiderChannelPostsEnabled(), true));
+        rows.add(new Row(ID_TIMESTAMP_SECONDS, TYPE_CHECK, "Show Seconds in Timestamps", null, VayuConfig.isShowTimestampSecondsEnabled(), true));
+        rows.add(new Row(ID_TIMESTAMP_FORMAT, TYPE_SETTINGS, "Time Format", VayuConfig.getTimestampHourFormatLabel(VayuConfig.getTimestampHourFormat()), false, true));
+        rows.add(new Row(ID_TIMESTAMP_DATE, TYPE_CHECK, "Show Date on Chat Bubbles", null, VayuConfig.isShowDateOnBubblesEnabled(), true));
         rows.add(new Row(ID_SHOW_BOTTOM_TAB_LABELS, TYPE_SETTINGS, "Bottom Pill Bar Style", VayuConfig.getBottomTabDisplayModeLabel(VayuConfig.getBottomTabDisplayMode()), false, true));
         rows.add(new Row(ID_SHOW_CONTACTS_TAB, TYPE_CHECK, "Show Contacts Tab", null, UserConfig.getInstance(currentAccount).showContactsTab, true));
         rows.add(new Row(ID_SEND_FLY, TYPE_CHECK, "Send-Message Fly Animation", null, VayuConfig.isSendFlyAnimationEnabled(), true));
@@ -295,7 +505,8 @@ public final class VayuPreferencesActivity extends BaseFragment {
         rows.add(new Row(ID_CHECK_UPDATE, TYPE_SETTINGS, "Check for Updates", VayuConfig.getUpdaterRepoSlug(), false, true));
         String skippedTag = VayuConfig.getSkippedUpdateTag();
         boolean hasSkipped = skippedTag != null && !skippedTag.isEmpty();
-        rows.add(new Row(ID_SILENT_UPDATE, TYPE_CHECK, "Auto-Check on Startup", null, VayuConfig.isSilentUpdateCheckEnabled(), hasSkipped));
+        rows.add(new Row(ID_SILENT_UPDATE, TYPE_CHECK, "Auto-Check on Startup", null, VayuConfig.isSilentUpdateCheckEnabled(), true));
+        rows.add(new Row(ID_BG_UPDATE_CHECKS, TYPE_CHECK, "Background Update Checks", null, VayuConfig.isBackgroundUpdateChecksEnabled(), hasSkipped));
         if (hasSkipped) {
             rows.add(new Row(ID_CLEAR_SKIPPED_UPDATE, TYPE_SETTINGS, "Clear Skipped Version", skippedTag, false, false));
         }
@@ -671,6 +882,121 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 }
                 break;
             }
+            case ID_BG_UPDATE_CHECKS: {
+                boolean next = !VayuConfig.isBackgroundUpdateChecksEnabled();
+                VayuConfig.setBackgroundUpdateChecksEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                VayuUpdateCheckWorker.syncSchedule(context);
+                break;
+            }
+            case ID_TRANSFER_BOOST: {
+                CharSequence[] opts = {"Off (Default)", "Fast (4 Connections)", "Extreme (8 Connections)"};
+                new AlertDialog.Builder(context)
+                        .setTitle("Transfer Speed Boost")
+                        .setItems(opts, (d, which) -> {
+                            VayuConfig.setTransferSpeedBoost(which);
+                            rebuildRows();
+                        })
+                        .show();
+                break;
+            }
+            case ID_VIDEO_SHAPE: {
+                CharSequence[] opts = {"Circle (Default)", "Squircle", "Rounded Square", "Hexagon", "Octagon", "Diamond"};
+                new AlertDialog.Builder(context)
+                        .setTitle("Video Message Shape")
+                        .setItems(opts, (d, which) -> {
+                            VayuConfig.setVideoMessageShape(which);
+                            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+                            rebuildRows();
+                        })
+                        .show();
+                break;
+            }
+            case ID_QUICK_PHOTO_SHORTCUTS: {
+                boolean next = !VayuConfig.isQuickPhotoShortcutsEnabled();
+                VayuConfig.setQuickPhotoShortcutsEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_QUICK_STICKER_SHORTCUTS: {
+                boolean next = !VayuConfig.isQuickStickerShortcutsEnabled();
+                VayuConfig.setQuickStickerShortcutsEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_QUICK_GALLERY_BAR: {
+                boolean next = !VayuConfig.isQuickGalleryBarEnabled();
+                VayuConfig.setQuickGalleryBarEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_LOCAL_TRANSCRIPTION: {
+                boolean next = !VayuConfig.isLocalTranscriptionFallbackEnabled();
+                VayuConfig.setLocalTranscriptionFallbackEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_HIDE_GREETING_STICKERS: {
+                boolean next = !VayuConfig.isHideGreetingStickersEnabled();
+                VayuConfig.setHideGreetingStickersEnabled(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                break;
+            }
+            case ID_TIMESTAMP_SECONDS: {
+                boolean next = !VayuConfig.isShowTimestampSecondsEnabled();
+                VayuConfig.setShowTimestampSecondsEnabled(next);
+                VayuTimeFormatter.invalidateCache();
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+                break;
+            }
+            case ID_TIMESTAMP_FORMAT: {
+                CharSequence[] opts = {"System Default", "12-Hour", "24-Hour"};
+                new AlertDialog.Builder(context)
+                        .setTitle("Time Format")
+                        .setItems(opts, (d, which) -> {
+                            VayuConfig.setTimestampHourFormat(which);
+                            VayuTimeFormatter.invalidateCache();
+                            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+                            rebuildRows();
+                        })
+                        .show();
+                break;
+            }
+            case ID_TIMESTAMP_DATE: {
+                boolean next = !VayuConfig.isShowDateOnBubblesEnabled();
+                VayuConfig.setShowDateOnBubblesEnabled(next);
+                VayuTimeFormatter.invalidateCache();
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+                break;
+            }
+            case ID_WIDER_CHANNEL_POSTS: {
+                boolean next = !VayuConfig.isWiderChannelPostsEnabled();
+                VayuConfig.setWiderChannelPostsEnabled(next);
+                ExteraConfig.setWidePostsInChannels(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+                break;
+            }
             case ID_CHECK_UPDATE:
                 if (getParentActivity() != null) {
                     VayuUpdater.checkForUpdates(getParentActivity(), true);
@@ -928,7 +1254,11 @@ public final class VayuPreferencesActivity extends BaseFragment {
                 lp.topMargin = 0;
                 lp.bottomMargin = nextInCard ? 0 : AndroidUtilities.dp(2);
                 holder.itemView.setLayoutParams(lp);
-                holder.itemView.setBackground(VayuThemes.createSectionCardDrawable(!prevInCard, !nextInCard));
+                if (position == highlightedPosition) {
+                    holder.itemView.setBackgroundColor(VayuThemes.isPureBlackActive() ? 0xFF24242A : 0x338E8E93);
+                } else {
+                    holder.itemView.setBackground(VayuThemes.createSectionCardDrawable(!prevInCard, !nextInCard));
+                }
             } else {
                 lp.leftMargin = 0;
                 lp.rightMargin = 0;

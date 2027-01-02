@@ -300,7 +300,14 @@ public class FileLoadOperation {
     }
 
     private void updateParams() {
-        if (ExteraConfig.getDownloadSpeedBoost() == 2) {
+        int vayuBoost = com.barbarik.vayu.config.VayuConfig.getTransferSpeedBoost();
+        if (vayuBoost == com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_EXTREME && !forceSmallChunk && !vayuBackedOff) {
+            downloadChunkSizeBig = 1024 * 512;
+            maxDownloadRequests = maxDownloadRequestsBig = 8;
+        } else if (vayuBoost == com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_FAST && !forceSmallChunk && !vayuBackedOff) {
+            downloadChunkSizeBig = 1024 * 512;
+            maxDownloadRequests = maxDownloadRequestsBig = 4;
+        } else if (ExteraConfig.getDownloadSpeedBoost() == 2) {
             downloadChunkSizeBig = 1024 * 1024;
             maxDownloadRequests = maxDownloadRequestsBig = 12;
         } else if ((preloadPrefixSize > 0 || ExteraConfig.getDownloadSpeedBoost() == 1 || MessagesController.getInstance(currentAccount).getfileExperimentalParams) && !forceSmallChunk) {
@@ -317,6 +324,8 @@ public class FileLoadOperation {
         }
         maxCdnParts = (int) (FileLoader.DEFAULT_MAX_FILE_SIZE / downloadChunkSizeBig);
     }
+
+    private volatile boolean vayuBackedOff = false;
 
     public FileLoadOperation(ImageLocation imageLocation, Object parent, String extension, long size) {
         updateParams();
@@ -2148,6 +2157,16 @@ public class FileLoadOperation {
                     onFail(false, 0);
                 }
             } else if (error.text.contains("RETRY_LIMIT")) {
+                if (!vayuBackedOff && com.barbarik.vayu.config.VayuConfig.getTransferSpeedBoost() != com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_OFF) {
+                    vayuBackedOff = true;
+                    updateParams();
+                }
+                onFail(false, 2);
+            } else if (error.code == 420 || error.text.startsWith("FLOOD_WAIT")) {
+                if (!vayuBackedOff && com.barbarik.vayu.config.VayuConfig.getTransferSpeedBoost() != com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_OFF) {
+                    vayuBackedOff = true;
+                    updateParams();
+                }
                 onFail(false, 2);
             } else {
                 if (BuildVars.LOGS_ENABLED) {

@@ -725,6 +725,31 @@ public class TranscribeButton {
                         messageObject.messageOwner.voiceTranscriptionId = id;
                     } else {
                         if (err != null && err.text != null) {
+                            if (com.barbarik.vayu.config.VayuConfig.isLocalTranscriptionFallbackEnabled()) {
+                                com.barbarik.vayu.transcribe.VayuLocalTranscriber.transcribe(org.telegram.messenger.ApplicationLoader.applicationContext, messageObject, new com.barbarik.vayu.transcribe.VayuLocalTranscriber.Callback() {
+                                    @Override
+                                    public void onResult(String localText) {
+                                        TranscribeButton.openVideoTranscription(messageObject);
+                                        messageObject.messageOwner.voiceTranscriptionOpen = true;
+                                        messageObject.messageOwner.voiceTranscriptionFinal = true;
+                                        MessagesStorage.getInstance(account).updateMessageVoiceTranscription(dialogId, messageId, localText, messageObject.messageOwner);
+                                        finishTranscription(messageObject, 0L, localText);
+                                    }
+
+                                    @Override
+                                    public void onError(String message) {
+                                        if (transcribeOperationsByDialogPosition != null) {
+                                            transcribeOperationsByDialogPosition.remove(reqInfoHash(messageObject));
+                                        }
+                                        if (delegate != null && err.text.startsWith("FLOOD_WAIT_")) {
+                                            delegate.needShowPremiumBulletin(3);
+                                        }
+                                        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
+                                        android.widget.Toast.makeText(org.telegram.messenger.ApplicationLoader.applicationContext, message, android.widget.Toast.LENGTH_LONG).show();
+                                    }
+                                });
+                                return;
+                            }
                             if (err.text.startsWith("FLOOD_WAIT_")) {
                                 MessagesController.getInstance(account).updateTranscribeAudioTrialCurrentNumber(0);
                                 MessagesController.getInstance(account).updateTranscribeAudioTrialCooldownUntil(ConnectionsManager.getInstance(account).getCurrentTime() + Utilities.parseInt(err.text));

@@ -7,6 +7,7 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import com.barbarik.vayu.analytics.ChatAnalyticsSheet;
+import com.barbarik.vayu.batch.VayuBatchDeleteHelper;
 import com.barbarik.vayu.config.VayuConfig;
 import com.barbarik.vayu.ghost.ReadReceiptEngine;
 import com.barbarik.vayu.guard.WrongChatGuardBar;
@@ -43,6 +44,18 @@ public final class VayuChatMenu {
             Context context,
             int account,
             long dialogId,
+            String chatTitle,
+            int unreadCount,
+            List<MessageObject> loadedMessages
+    ) {
+        showToolsDialog(context, account, dialogId, 0, chatTitle, unreadCount, loadedMessages);
+    }
+
+    public static void showToolsDialog(
+            Context context,
+            int account,
+            long dialogId,
+            int topicId,
             String chatTitle,
             int unreadCount,
             List<MessageObject> loadedMessages
@@ -96,6 +109,11 @@ public final class VayuChatMenu {
                 showSnoozePicker(context, account, dialogId, chatTitle);
             }
         });
+
+        if (VayuBatchDeleteHelper.canOfferDeleteAllMyMessages(account, dialogId) && context instanceof android.app.Activity) {
+            labels.add("Delete All My Messages");
+            actions.add(() -> VayuBatchDeleteHelper.promptAndDeleteAllMyMessages((android.app.Activity) context, account, dialogId, topicId));
+        }
 
         new AlertDialog.Builder(context)
                 .setTitle("Vayu Tools")

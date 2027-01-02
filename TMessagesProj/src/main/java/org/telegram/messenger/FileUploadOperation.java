@@ -50,6 +50,7 @@ public class FileUploadOperation {
     private static final int maxUploadingSlowNetworkKBytes = 32;
 
     private int maxRequestsCount;
+    private volatile boolean vayuUploadBackedOff = false;
     private int uploadConnectionsCount = 4;
     private final int[] uploadRequestsPerConnection = new int[ConnectionsManager.UploadConnectionsCountPremium];
     private int uploadChunkSize = 64 * 1024;
@@ -330,7 +331,9 @@ public class FileUploadOperation {
                 if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
                     maxUploadParts = MessagesController.getInstance(currentAccount).uploadMaxFilePartsPremium;
                 }
-                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : (isBigFile || ExteraConfig.getUploadSpeedBoost()) ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
+                int vayuBoost = com.barbarik.vayu.config.VayuConfig.getTransferSpeedBoost();
+                boolean vayuChunkBoost = !vayuUploadBackedOff && vayuBoost != com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_OFF;
+                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : (isBigFile || vayuChunkBoost || ExteraConfig.getUploadSpeedBoost()) ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
                     int chunkSize = 64;
                     while (uploadChunkSize > chunkSize) {
@@ -339,8 +342,16 @@ public class FileUploadOperation {
                     uploadChunkSize = chunkSize;
                 }
                 maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
-                // TDLib uploads premium files over 8 sessions.
+                if (!slowNetwork && vayuChunkBoost) {
+                    int targetSlots = vayuBoost == com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_EXTREME ? 8 : 4;
+                    maxRequestsCount = Math.max(maxRequestsCount, targetSlots);
+                }
                 uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
+                if (!slowNetwork && !vayuUploadBackedOff && vayuBoost == com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_EXTREME) {
+                    uploadConnectionsCount = Math.max(uploadConnectionsCount, 8);
+                } else if (!slowNetwork && !vayuUploadBackedOff && vayuBoost == com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_FAST) {
+                    uploadConnectionsCount = Math.max(uploadConnectionsCount, 4);
+                }
 
                 if (isEncrypted) {
                     freeRequestIvs = new ArrayList<>(maxRequestsCount);
@@ -701,6 +712,13 @@ public class FileUploadOperation {
                     startUploadRequests();
                 }
             } else {
+                if (!vayuUploadBackedOff && error != null && com.barbarik.vayu.config.VayuConfig.getTransferSpeedBoost() != com.barbarik.vayu.config.VayuConfig.TRANSFER_BOOST_OFF && (error.code == 420 || (error.text != null && error.text.startsWith("FLOOD_WAIT")))) {
+                    vayuUploadBackedOff = true;
+                    maxRequestsCount = Math.max(1, Math.min(maxRequestsCount, 4));
+                    uploadConnectionsCount = Math.min(uploadConnectionsCount, 4);
+                    startUploadRequests();
+                    return;
+                }
                 state = 4;
                 delegate.didFailedUploadingFile(FileUploadOperation.this);
                 cleanup();
