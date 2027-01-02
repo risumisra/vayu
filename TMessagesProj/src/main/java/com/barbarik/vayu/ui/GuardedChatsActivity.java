@@ -36,6 +36,7 @@ import java.util.List;
 public final class GuardedChatsActivity extends BaseFragment {
 
     private List<Long> guardedIds = new ArrayList<>();
+    private RecyclerListView listView;
     private Adapter adapter;
 
     @Override
@@ -55,7 +56,7 @@ public final class GuardedChatsActivity extends BaseFragment {
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
 
-        RecyclerListView listView = new RecyclerListView(context);
+        listView = new RecyclerListView(context);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         listView.setClipToPadding(false);

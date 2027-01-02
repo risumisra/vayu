@@ -70,6 +70,7 @@ public final class SavedHistoryActivity extends BaseFragment {
     }
 
     private final List<Row> rows = new ArrayList<>();
+    private RecyclerListView listView;
     private Adapter adapter;
 
     @Override
@@ -89,7 +90,7 @@ public final class SavedHistoryActivity extends BaseFragment {
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
 
-        RecyclerListView listView = new RecyclerListView(context);
+        listView = new RecyclerListView(context);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         listView.setClipToPadding(false);
